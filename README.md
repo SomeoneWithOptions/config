@@ -68,8 +68,8 @@ Both check modes leave configuration unchanged. `--check-seeds` reports seed
 differences without printing local secrets or overwriting app preferences.
 Live laptop files are not updated merely by changing this repository.
 
-Pi web-research keys live in separate 1Password `development` items: `Exa <> API Key`
-(`EXA_API_KEY`), `Firecrawl <> API Key` (`FIRECRAWL_API_KEY`), and `Brave <> Search API Key`
+Pi web-research keys live in separate 1Password `development` items: `Exa <> API Key` (`3grxg4xlrspjlljgeyecilqffe`)
+(`EXA_API_KEY`), `Firecrawl <> API Key` (`lfvwj4z64fbotmg2t4aqtd2ci4`) (`FIRECRAWL_API_KEY`), and `Brave <> Search API Key` (`izi2jbt6ekanplkoodofb7xulu`)
 (`BRAVE_SEARCH_API_KEY`, optional `BRAVE_AI_API_KEY`). Each service loads/caches its
 own item for five minutes. Item IDs survive renames. Override account/vault with
 `WEB_RESEARCH_OP_ACCOUNT` / `WEB_RESEARCH_OP_VAULT`; override individual item IDs

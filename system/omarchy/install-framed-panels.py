@@ -28,16 +28,16 @@ def patch_power_model(text, source):
     """Add the pre-Quattro Material Symbols battery ladder next to the Nerd Font one."""
     text = replace_once(
         text,
-        "function modeLabel(device, onBattery, states, tr) {",
+        "function modeLabel(device, onBattery, states, tr, rateFresh, limitState) {",
         """// Bar glyph: Material Symbols ligature names (pre-Quattro battery_android set).
 // Kept separate from batteryIcon() because the panel hero still paints in the
 // bar's Nerd Font.
-function batteryGlyph(device, onBattery, states) {
+function batteryGlyph(device, onBattery, states, rateFresh, limitState) {
   var d = device || {}
   if (!d.isPresent) return ""
 
   var percent = Math.round((d.percentage || 0) * 100)
-  if (!onBattery && !chargeThresholdActive(d, onBattery, states)) return "battery_android_frame_bolt"
+  if (!onBattery && !chargeThresholdActive(d, onBattery, states, rateFresh, limitState)) return "battery_android_frame_bolt"
   if (percent >= 95) return "battery_android_full"
   if (percent >= 80) return "battery_android_6"
   if (percent >= 65) return "battery_android_5"
@@ -48,7 +48,7 @@ function batteryGlyph(device, onBattery, states) {
   return "battery_android_0"
 }
 
-function modeLabel(device, onBattery, states, tr) {""",
+function modeLabel(device, onBattery, states, tr, rateFresh, limitState) {""",
         source,
     )
     return replace_once(
@@ -66,7 +66,7 @@ def patch_power_panel(text, source):
         """  // With the percentage shown the button paints a text block wider than an
   // icon, so the open-panel mark takes the painted width instead of the
   // icon-sized fraction of the slot the fallback assumes.
-  readonly property real openPanelIndicatorWidth: showPercentage && !button.vertical ? button.glyphPaintedWidth : 0""",
+  readonly property real openPanelIndicatorWidth: showPercentage && !button.vertical ? button.paintedContentWidth : 0""",
         """  // The button paints a glyph + label block wider than an icon, so the
   // open-panel mark takes the painted width instead of the icon-sized
   // fraction of the slot the fallback assumes.
@@ -118,7 +118,7 @@ def patch_power_panel(text, source):
         text,
         "  function modeLabel() {",
         """  function batteryGlyph() {
-    return Model.batteryGlyph(UPower.displayDevice, root.discharging, upowerStates())
+    return Model.batteryGlyph(UPower.displayDevice, root.discharging, upowerStates(), root.chargeRateFresh, root.activeChargeLimit)
   }
 
   function modeLabel() {""",
@@ -132,7 +132,6 @@ def patch_power_panel(text, source):
     bar: root.bar
     text: root.batteryIcon()
     labelText: root.showPercentage && !vertical ? Commons.I18n.formatNumber(Math.round(root.batteryFraction * 100)) + "%" : ""
-    slotSize: Style.bar.iconSlot * (root.showPercentage && !vertical ? 2 : 1)
     tooltipText: ""
     onPressed: function(b) {
       if (!root.batteryPresent) return
@@ -212,40 +211,28 @@ def patch_monitor_panel(text, source):
     )
     text = replace_once(
         text,
-        '    if (brightnessAvailable) list.push("brightness")\n',
-        '    if (brightnessAvailable) list.push("brightness")\n'
+        '    if (currentBrightness >= 0) list.push("brightness")\n',
+        '    if (currentBrightness >= 0) list.push("brightness")\n'
         '    list.push("gamma")\n',
         source,
     )
+    # One predicate now drives sectionCount/sectionFirstIndex/clampCursor.
     text = replace_once(
         text,
-        '    if (section === "brightness") return 0  // only the slider sentinel at -1',
-        '    if (section === "brightness" || section === "gamma") return 0  // only the slider sentinel at -1',
+        '    return section === "textsize" || section === "brightness"\n',
+        '    return section === "textsize" || section === "brightness" || section === "gamma"\n',
         source,
     )
     text = replace_once(
         text,
-        '    return section === "brightness" || section === "textsize" || section === "scale"',
-        '    return section === "brightness" || section === "gamma" || section === "textsize" || section === "scale"',
-        source,
-    )
-    text = replace_once(
-        text,
-        '    if (section === "brightness" || section === "textsize") return -1',
-        '    if (section === "brightness" || section === "gamma" || section === "textsize") return -1',
-        source,
-    )
-    text = replace_once(
-        text,
-        '      if (focusSection === "brightness" || focusSection === "textsize") selectedIndex = -1',
-        '      if (focusSection === "brightness" || focusSection === "gamma" || focusSection === "textsize") selectedIndex = -1',
-        source,
-    )
-    text = replace_once(
-        text,
-        '          if (root.focusSection === "brightness") root.adjustBrightness(dx * 5)',
-        '          if (root.focusSection === "brightness") root.adjustBrightness(dx * 5)\n'
-        '          else if (root.focusSection === "gamma") root.adjustGamma(dx * 5)',
+        "    if (focusSection === \"brightness\") {\n"
+        "      if (current) adjustBrightness(current.name, delta * 5)\n"
+        "    } else if (focusSection === \"textsize\") {",
+        "    if (focusSection === \"brightness\") {\n"
+        "      if (current) adjustBrightness(current.name, delta * 5)\n"
+        "    } else if (focusSection === \"gamma\") {\n"
+        "      adjustGamma(delta * 5)\n"
+        "    } else if (focusSection === \"textsize\") {",
         source,
     )
     text = replace_once(
@@ -259,7 +246,7 @@ def patch_monitor_panel(text, source):
     )
     text = replace_once(
         text,
-        "  function previewBrightness(value) {",
+        "  function previewBrightness(name, value) {",
         """  function clampGamma(value) {
     // Floor at 10%: below that the screen is unreadable and the slider is the
     // only way back up.
@@ -285,7 +272,7 @@ def patch_monitor_panel(text, source):
     setGamma(root.gammaPercent + delta)
   }
 
-  function previewBrightness(value) {""",
+  function previewBrightness(name, value) {""",
         source,
     )
     text = replace_once(
@@ -347,7 +334,8 @@ def patch_monitor_panel(text, source):
 
               Text {
                 id: gammaValueText
-                text: Math.round(gammaSlider.dragging ? gammaSlider.liveValue : root.gammaPercent) + "%"
+                textFormat: Text.PlainText
+                text: Commons.I18n.formatNumber(Math.round(gammaSlider.dragging ? gammaSlider.liveValue : root.gammaPercent)) + "%"
                 color: Qt.darker(root.bar.foreground, 1.4)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
@@ -386,11 +374,7 @@ def patch_monitor_panel(text, source):
               }
 
               HoverHandler {
-                onHoveredChanged: if (hovered && !root.reflowingText) {
-                  root.cursorActive = true
-                  root.focusSection = "gamma"
-                  root.selectedIndex = -1
-                }
+                onHoveredChanged: if (hovered) root.pointAt("gamma", -1)
               }
             }
           }

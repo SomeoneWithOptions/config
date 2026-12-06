@@ -4,6 +4,12 @@ Reviewed against Omarchy stable **4.5.0-3**, 2026-11-06. `UPSTREAM.sha256`
 pins the stock files reviewed for these clones. A mismatch calls for review;
 it does not by itself mean a clone is broken.
 
+`andres.menu` is merged with **4.6.0-1** (2026-12-06): SUPER+K keybindings
+mode, snapshots provider, Alt variants (Reboot → Reboot to BIOS), header back
+button inside the search pill, uninstall icon on app rows. `MenuModel.js` and
+`BarWidget.qml` are stock 4.6; `Menu.qml` keeps the drawer, open/close
+animation and the `appLibrary` fallback. The other clones are still at 4.5.
+
 The 4.5 port retains framed panels and menu animations, all-visible tray icons,
 workspace pills with app icons, audio-aware idle handling and the Matrix
 screensaver. It adds the current menu's translations, IME input, multi-select

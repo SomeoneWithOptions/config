@@ -97,6 +97,7 @@ brew_install_cask_if_missing() {
     docker-desktop) name='Docker Desktop' ;;
     google-chrome) name='Google Chrome' ;;
     slack-cli) name='Slack CLI' ;;
+    t3-code@nightly) name='T3 Code' ;;
   esac
 
   if brew list --cask "$cask" >/dev/null 2>&1; then

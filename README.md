@@ -32,6 +32,15 @@ Laptop setup also restores:
   Fresh OpenCode seed retains this laptop's allow-all permissions using the
   current [OpenCode configuration schema](https://opencode.ai/docs/config); no service
   password or Herdr integration is copied.
+- T3 Code nightly. On Omarchy, software setup downloads the newest nightly AppImage to
+  `~/Applications/T3-Code.AppImage` (sha512 checked against the release's updater
+  manifest), then adds a menu entry that runs `bin/t3code-launch`. The launcher loads
+  agent API keys from 1Password once per app session. An installed AppImage is left
+  alone because it updates itself. macOS uses the `t3-code@nightly` cask.
+  `4 ConfigFiles.sh` manages the **Pond Float** theme
+  (`apps/t3code/themes/pond-float.json` → `~/.t3/userdata/themes/`) and seeds it as
+  the default theme only if T3 has never run on the machine. If you change the theme
+  in the app, `--check` shows it as drift; copy it back into the repo.
 - `claude-api`: separate API-billed Claude configuration, resolving its key
   through 1Password (or an existing `T3CODE_ANTHROPIC_API_KEY`). Subscription
   command remains `claude`.

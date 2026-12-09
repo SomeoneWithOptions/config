@@ -1,0 +1,78 @@
+#!/bin/bash
+# Launch T3 Code with API keys loaded from 1Password once per app session.
+# Child agents (pi etc.) inherit the keys -> no per-agent 1Password prompt.
+# 1Password's desktop-app integration rejects `op` when it has no terminal
+# (menu launch via gtk-launch), so the fetch runs inside a pty via `script`.
+# If 1Password is denied/unavailable, T3 still launches; pi falls back to op per process.
+APP="$HOME/Applications/T3-Code.AppImage"
+# T3 rewrites its URL-handler desktop entry on startup. Preserve this wrapper.
+export T3CODE_DESKTOP_LAUNCHER_PATH="$(readlink -f -- "${BASH_SOURCE[0]}")"
+# Stopgap until T3 Code 0.1.7 (pingdotgg/t3code#28410): identify Claude runs as t3-code.
+# Without it the Agent SDK reports sdk-ts. Safe to remove after upgrading.
+export CLAUDE_CODE_ENTRYPOINT="${CLAUDE_CODE_ENTRYPOINT:-t3-code}"
+KEYS=(
+  "OPENROUTER_API_KEY=op://development/bvr7trbby4t7d6yx2ijwwj7w24/credential"
+  "GEMINI_API_KEY=op://development/iuu2nruqhla5spmjxmw5qu4nnu/IT-HELP"
+  # Dedicated name: only Claude API's helper consumes this key.
+  "T3CODE_ANTHROPIC_API_KEY=op://development/tcfjuerciwa7p2kshguvcoxmby/api_key"
+)
+
+if [ "${1:-}" = "--fetch" ]; then
+  # Runs inside the pty. Prints VAR=value lines for keys it could read.
+  # Retries each key: the first read can fail while 1Password is still
+  # unlocking (slow unlock, mistyped password), which used to drop that key.
+  for entry in "${KEYS[@]}"; do
+    var=${entry%%=*}; ref=${entry#*=}
+    [ -n "${!var}" ] && continue
+    for attempt in 1 2 3; do
+      val=$(/usr/bin/op read "$ref" 2>/dev/null) && [ -n "$val" ] && { printf '%s=%s\n' "$var" "$val"; break; }
+      [ "$attempt" -lt 3 ] && sleep 3
+    done
+  done
+  exit 0
+fi
+
+# Reopening the menu entry or a t3code:// link forwards to the existing app.
+# Its keys are already loaded; the menu process doesn't inherit them.
+if [ "${1:-}" != "--check" ]; then
+  singleton=$(readlink -- "${XDG_CONFIG_HOME:-$HOME/.config}/t3code-v2/SingletonLock" 2>/dev/null) || singleton=
+  app_pid=${singleton##*-}
+  if [[ "$app_pid" =~ ^[0-9]+$ ]] && [[ -O "/proc/$app_pid" ]] &&
+     [[ "$(cat "/proc/$app_pid/comm" 2>/dev/null)" = t3code ]] && kill -0 "$app_pid" 2>/dev/null; then
+    exec "$APP" "$@"
+  fi
+fi
+
+need=0
+for entry in "${KEYS[@]}"; do var=${entry%%=*}; [ -z "${!var}" ] && need=1; done
+if [ $need -eq 1 ]; then
+  printf -v fetch_command '%q --fetch' "$T3CODE_DESKTOP_LAUNCHER_PATH"
+  out=$(timeout 180 script -qec "$fetch_command" /dev/null 2>/dev/null | tr -d '\r')
+  while IFS= read -r line; do
+    case "$line" in
+      OPENROUTER_API_KEY=*|GEMINI_API_KEY=*|T3CODE_ANTHROPIC_API_KEY=*) var=${line%%=*}; [ -z "${!var}" ] && export "$line" ;;
+    esac
+  done <<< "$out"
+  unset out line
+fi
+
+missing_vars=()
+for entry in "${KEYS[@]}"; do var=${entry%%=*}; [ -z "${!var}" ] && missing_vars+=("$var"); done
+
+if [ "${1:-}" = "--check" ]; then
+  missing=0
+  for entry in "${KEYS[@]}"; do
+    var=${entry%%=*}
+    if [ -n "${!var}" ]; then echo "$var=set"; else echo "$var=UNSET"; missing=1; fi
+  done
+  exit "$missing"
+fi
+
+# Missing keys mean pi/opencode fall back to `op` per process -> repeated
+# 1Password prompts. T3's auto-update restarts inherit this env, so say so now.
+if [ ${#missing_vars[@]} -gt 0 ] && command -v notify-send >/dev/null; then
+  notify-send -u critical -a "T3 Code" "T3 Code: API keys missing" \
+    "Could not load from 1Password: ${missing_vars[*]}. Agents will prompt 1Password repeatedly. Quit T3 Code fully and relaunch it to retry." &
+fi
+
+exec "$APP" "$@"

@@ -142,6 +142,102 @@ install_arch_superwhisper() {
   run_or_warn 'select Superwhisper dictation' omarchy dictation use superwhisper
 }
 
+# T3 Code: the nightly AppImage from pingdotgg/t3code, the same build this laptop
+# runs. It updates itself on the nightly channel, so an existing AppImage is never
+# replaced here. Menu entry and t3:// links go through ~/.local/bin/t3code-launch
+# (bin/t3code-launch, copied by `4 ConfigFiles.sh`), which loads agent API keys
+# from 1Password once per app session. The Pond Float theme is also ConfigFiles'.
+T3CODE_RELEASES_API='https://api.github.com/repos/pingdotgg/t3code/releases?per_page=30'
+T3CODE_DOWNLOAD_BASE='https://github.com/pingdotgg/t3code/releases/download'
+
+# Downloads the newest nightly AppImage to $1 and checks it against the sha512 in
+# the release's electron-updater manifest, the same check the in-app updater uses.
+download_t3code_appimage() {
+  local dest="$1" asset manifest tag tmp expected actual
+
+  case "$(uname -m)" in
+    x86_64) asset=T3-Code-Nightly-x86_64.AppImage manifest=nightly-linux.yml ;;
+    aarch64 | arm64) asset=T3-Code-Nightly-arm64.AppImage manifest=nightly-linux-arm64.yml ;;
+    *) printf 'Unsupported architecture for T3 Code: %s\n' "$(uname -m)" >&2; return 1 ;;
+  esac
+
+  tag=$(curl -fsSL "$T3CODE_RELEASES_API" | jq -r --arg asset "$asset" \
+    '[.[] | select(.prerelease and (.draft | not) and any(.assets[]; .name == $asset))][0].tag_name // empty') || return 1
+  [ -n "$tag" ] || { printf 'No T3 Code nightly release lists %s.\n' "$asset" >&2; return 1; }
+
+  tmp=$(mktemp -d) || return 1
+  expected=$(curl -fsSL "$T3CODE_DOWNLOAD_BASE/$tag/$manifest" |
+    awk -v asset="$asset" '$1 == "-" && $2 == "url:" { hit = ($3 == asset) } hit && $1 == "sha512:" { print $2; exit }')
+  if [ -z "$expected" ]; then
+    printf 'No sha512 for %s in %s.\n' "$asset" "$manifest" >&2
+    rm -rf "$tmp"; return 1
+  fi
+  if ! curl -fsSL "$T3CODE_DOWNLOAD_BASE/$tag/$asset" >"$tmp/$asset"; then
+    rm -rf "$tmp"; return 1
+  fi
+  actual=$(openssl dgst -sha512 -binary "$tmp/$asset" | base64 -w0)
+  if [ "$actual" != "$expected" ]; then
+    printf 'T3 Code AppImage checksum mismatch (%s).\n' "$tag" >&2
+    rm -rf "$tmp"; return 1
+  fi
+
+  mkdir -p "$(dirname "$dest")" && install -m 755 "$tmp/$asset" "$dest"
+  local status=$?
+  rm -rf "$tmp"
+  return "$status"
+}
+
+# Menu entry and icon, only where missing: T3 manages its own URL-handler entry
+# (com.t3tools.T3Code.desktop) and the Omarchy theme may ship its own t3code icon.
+install_t3code_desktop_entry() {
+  local app="$1"
+  local entry="$HOME/.local/share/applications/t3code.desktop"
+  local icon="$HOME/.local/share/icons/hicolor/512x512/apps/t3code.png"
+  local tmp
+
+  if [ ! -e "$entry" ]; then
+    mkdir -p "$(dirname "$entry")"
+    cat >"$entry" <<EOF
+[Desktop Entry]
+Name=T3 Code
+Exec=$HOME/.local/bin/t3code-launch %U
+Terminal=false
+Type=Application
+Icon=t3code
+StartupWMClass=t3code
+Comment=Desktop app for coding agents
+MimeType=x-scheme-handler/t3code;
+Categories=Development;
+EOF
+  fi
+
+  # Extracting one file runs only the AppImage runtime, not the app. Optional:
+  # without the icon the entry still works.
+  if [ ! -e "$icon" ] && tmp=$(mktemp -d); then
+    if (cd "$tmp" && "$app" --appimage-extract usr/share/icons/hicolor/512x512/apps/t3code.png) >/dev/null 2>&1 &&
+       [ -f "$tmp/squashfs-root/usr/share/icons/hicolor/512x512/apps/t3code.png" ]; then
+      mkdir -p "$(dirname "$icon")"
+      cp "$tmp/squashfs-root/usr/share/icons/hicolor/512x512/apps/t3code.png" "$icon"
+    fi
+    rm -rf "$tmp"
+  fi
+}
+
+install_arch_t3code() {
+  local app="$HOME/Applications/T3-Code.AppImage"
+
+  if [ -x "$app" ]; then
+    log "T3 Code is already installed."
+    report_software_progress skip 'T3 Code already installed'
+  elif ! progress_step 'Installing T3 Code…' 'T3 Code installed' \
+      'T3 Code installation failed' \
+      "T3 Code nightly AppImage download" download_t3code_appimage "$app"; then
+    return 0
+  fi
+
+  install_t3code_desktop_entry "$app"
+}
+
 install_arch_packages() {
   # No `omarchy update` here: it stops to ask whether to remove packages and
   # waits for an answer, so it cannot run unattended. Run it by hand *before*
@@ -239,6 +335,7 @@ install_arch_packages() {
   # pi, gh and Claude Code normally arrive with Omarchy's own user provisioning
   # (install/user/mise.sh); this confirms them and installs whatever is missing.
   install_agent_clis
+  install_arch_t3code
   install_personal_dev_tools
   install_turso
   install_loom_omarchy_linux

@@ -116,11 +116,30 @@ SH
   printf '#!/bin/sh\nexit 0\n' >"$SOFT/slack-release/bin/slack"
   chmod +x "$SOFT/slack-release/bin/slack"
   tar -czf "$SOFT/slack-release.tar.gz" -C "$SOFT/slack-release" bin
+  # T3 Code: a nightly release listing, its updater manifest and a stub AppImage
+  # whose sha512 the manifest carries (MOCK_T3_SHA512 overrides it).
+  mkdir -p "$SOFT/t3"
+  printf '#!/bin/sh\nexit 1\n' >"$SOFT/t3/T3-Code-Nightly-x86_64.AppImage"
+  printf '[{"tag_name":"v0.1.15","prerelease":false,"draft":false,"assets":[{"name":"T3-Code-x86_64.AppImage"}]},{"tag_name":"v9.9.9-nightly.1","prerelease":true,"draft":false,"assets":[{"name":"T3-Code-Nightly-x86_64.AppImage"}]}]\n' \
+    >"$SOFT/t3/releases.json"
+  printf 'version: 9.9.9-nightly.1\nfiles:\n  - url: T3-Code-Nightly-x86_64.AppImage\n    sha512: %s\n    size: 1\n' \
+    "$(openssl dgst -sha512 -binary "$SOFT/t3/T3-Code-Nightly-x86_64.AppImage" | base64 -w0)" \
+    >"$SOFT/t3/nightly-linux.yml"
   cat >"$SOFT/bin/curl" <<'SH'
 #!/bin/sh
 printf 'curl %s\n' "$*" >>"$MOCK_CALLS"
 [ "${MOCK_CURL_STATUS:-0}" = 0 ] || exit "$MOCK_CURL_STATUS"
-case "$*" in *slack_cli_*) cat "$SOFT_STATE_DIR/slack-release.tar.gz" ;; esac
+case "$*" in
+  *slack_cli_*) cat "$SOFT_STATE_DIR/slack-release.tar.gz" ;;
+  *api.github.com/repos/pingdotgg/t3code/releases*) cat "$SOFT_STATE_DIR/t3/releases.json" ;;
+  */nightly-linux.yml)
+    if [ -n "${MOCK_T3_SHA512:-}" ]; then
+      sed "s|sha512: .*|sha512: $MOCK_T3_SHA512|" "$SOFT_STATE_DIR/t3/nightly-linux.yml"
+    else
+      cat "$SOFT_STATE_DIR/t3/nightly-linux.yml"
+    fi ;;
+  */T3-Code-Nightly-x86_64.AppImage) cat "$SOFT_STATE_DIR/t3/T3-Code-Nightly-x86_64.AppImage" ;;
+esac
 exit 0
 SH
   # A global npm install puts the package's command on PATH, as on macOS.
@@ -233,8 +252,31 @@ grep -q '^omarchy-mise-install npm:@playwright/cli playwright-cli$' "$SOFT/calls
 grep -q $'done\tplaywright-cli skill installed' "$SOFT/software-events"
 [[ $(readlink "$SOFT/home/.claude/skills/playwright-cli") == ../../.agents/skills/playwright-cli ]]
 [[ $(readlink "$SOFT/home/.pi/agent/skills/playwright-cli") == ../../../.agents/skills/playwright-cli ]]
+# T3 Code: newest nightly (not the stable release), checksum-verified, plus a
+# menu entry that goes through the 1Password key launcher.
+grep -q $'done\tT3 Code installed' "$SOFT/software-events"
+grep -q '^curl -fsSL https://github.com/pingdotgg/t3code/releases/download/v9.9.9-nightly.1/nightly-linux.yml$' "$SOFT/calls"
+grep -q '^curl -fsSL https://github.com/pingdotgg/t3code/releases/download/v9.9.9-nightly.1/T3-Code-Nightly-x86_64.AppImage$' "$SOFT/calls"
+cmp -s "$SOFT/t3/T3-Code-Nightly-x86_64.AppImage" "$SOFT/home/Applications/T3-Code.AppImage"
+[[ -x "$SOFT/home/Applications/T3-Code.AppImage" ]]
+grep -qx "Exec=$SOFT/home/.local/bin/t3code-launch %U" "$SOFT/home/.local/share/applications/t3code.desktop"
 rm -rf "$SOFT"
 unset MOCK_INSTALLED MOCK_NOT_IN_REPO
+
+# T3 Code: a checksum mismatch installs nothing and reports failure.
+soft_new_env
+MOCK_T3_SHA512=bogus
+export MOCK_T3_SHA512
+soft_run
+[[ $status == 0 ]]
+grep -q $'fail\tT3 Code installation failed' "$SOFT/software-events"
+grep -q 'T3 Code nightly AppImage download failed.' "$SOFT/report/warnings"
+grep -q 'T3 Code AppImage checksum mismatch' "$SOFT/output"
+[[ ! -e "$SOFT/home/Applications/T3-Code.AppImage" ]]
+[[ ! -e "$SOFT/home/.local/share/applications/t3code.desktop" ]]
+soft_assert_no_done_after_fail
+rm -rf "$SOFT"
+unset MOCK_T3_SHA512
 
 # Omarchy: everything already installed reports skip where detection exists
 # and runs no package installers.
@@ -252,6 +294,9 @@ chmod +x "$SOFT/bin/loom"
 mkdir -p "$SOFT/home/.local/bin"
 touch "$SOFT/home/.local/bin/c"
 chmod +x "$SOFT/home/.local/bin/c"
+mkdir -p "$SOFT/home/Applications"
+printf '#!/bin/sh\nexit 1\n' >"$SOFT/home/Applications/T3-Code.AppImage"
+chmod +x "$SOFT/home/Applications/T3-Code.AppImage"
 mkdir -p "$SOFT/home/.slack/bin"
 printf '#!/bin/sh\nexit 0\n' >"$SOFT/home/.slack/bin/slack"
 chmod +x "$SOFT/home/.slack/bin/slack"
@@ -300,6 +345,8 @@ grep -q $'skip\tturso-cli-bin already installed' "$SOFT/software-events"
 grep -q $'skip\tSlack CLI already installed' "$SOFT/software-events"
 soft_assert_absent 'slack_cli_' "$SOFT/calls"
 [[ -L "$SOFT/home/.local/bin/slack-cli" ]]
+grep -q $'skip\tT3 Code already installed' "$SOFT/software-events"
+soft_assert_absent 'pingdotgg/t3code' "$SOFT/calls"
 [[ -d "$SOFT/home/.claude/skills/playwright-cli" && ! -L "$SOFT/home/.claude/skills/playwright-cli" ]]
 grep -q 'Turso CLI → sign in' "$SOFT/report/actions/turso"
 grep -q 'Run: turso auth login' "$SOFT/report/actions/turso"
@@ -445,6 +492,8 @@ grep -q '^brew install --cask docker-desktop$' "$SOFT/calls"
 grep -q $'done\tDocker Desktop installed' "$SOFT/software-events"
 grep -q '^brew install --cask slack-cli$' "$SOFT/calls"
 grep -q $'done\tSlack CLI installed' "$SOFT/software-events"
+grep -q '^brew install --cask t3-code@nightly$' "$SOFT/calls"
+grep -q $'done\tT3 Code installed' "$SOFT/software-events"
 soft_assert_absent 'slack_cli_' "$SOFT/calls"
 grep -q '^npm install --global playwright$' "$SOFT/calls"
 grep -q '^npm install --global @playwright/cli$' "$SOFT/calls"

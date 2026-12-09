@@ -74,6 +74,15 @@ install_macos_packages() {
     brew_install_cask_if_missing docker-desktop docker-desktop
   fi
 
+  # T3 Code nightly, the channel the Omarchy laptop runs. It updates itself, and
+  # a copy dragged in from the DMG is left alone.
+  if [ -d "/Applications/T3 Code (Nightly).app" ]; then
+    log "T3 Code already exists in /Applications."
+    report_software_progress skip 'T3 Code already installed'
+  else
+    brew_install_cask_if_missing t3-code@nightly t3-code@nightly
+  fi
+
   # 1Password is often installed outside Homebrew; do not install a second copy.
   if [ -d "/Applications/1Password.app" ]; then
     log "1Password app already exists in /Applications."

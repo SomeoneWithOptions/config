@@ -87,15 +87,23 @@ Item {
     if (attached) return { top: Math.max(0, thickness - 1), right: frameInset }
     // On the bar's side a clear bar leaves no window gap (andres.desktop-frame
     // clearBarGap), so the deck lines up with the window edge there too.
+    // Floating, the cards themselves sit on that line: the layer starts
+    // deckInset above it, the room their arrival and shadows draw into.
     var barGap = barTransparent ? 0 : frameInset
+    var top = barPosition === "top" ? thickness + barGap : frameInset
     return {
-      top: barPosition === "top" ? thickness + barGap : frameInset,
+      top: Math.max(0, top - deckInset),
       right: barPosition === "right" ? thickness + barGap : frameInset
     }
   }
   readonly property int notificationWidth: Style.space(360)
   readonly property int cornerRadius: Style.cornerRadius
   readonly property int drawerPadding: Style.spacing.sm + Style.spacing.xs
+  // Around the deck inside its layer: the drawer's padding when it hangs from
+  // the bar, else room for the floating cards' scale-in and shadows.
+  readonly property int deckInset: attached ? drawerPadding : Style.space(24)
+  // Toast.qml's card radius; the attached drawer nests around it.
+  readonly property int cardRadius: Style.space(20)
   readonly property int frameInset: Style.gapsOut > 0 ? Style.gapsOut * 2 : 10
 
   // ---------------------------------------------------- fullscreen windows
@@ -1607,7 +1615,9 @@ Item {
       anchors { top: true; bottom: true; right: true }
       implicitWidth: clipper.width + service.cornerRadius
 
-      mask: Region { item: surface.showingNotifications ? clipper : null }
+      // Attached, the whole drawer takes the pointer; floating, only the
+      // cards do, so the room left for their shadows stays click-through.
+      mask: Region { item: !surface.showingNotifications ? null : (service.attached ? clipper : deck) }
 
       Item {
         focus: surface.takesKeyboard
@@ -1637,23 +1647,19 @@ Item {
         anchors.top: parent.top
         anchors.topMargin: surface.margins.top
         // Room for the arrival's scale animation, and the gap from the edge.
-        readonly property int motionInset: service.drawerPadding
+        readonly property int motionInset: service.deckInset
         width: service.notificationWidth + motionInset + surface.margins.right
         height: toasts.count > 0 || deck.height > 0 ? deck.y + deck.height + motionInset : 0
         clip: true
 
+        // Attached, a black drawer runs flush into the bar and screen edge,
+        // its free corner nested around the cards' (radius + padding).
+        // Floating, there is no tray: the cards are frosted Pond cards.
         Rectangle {
-          // Attached, it runs flush into the screen edge; floating, it stops
-          // at the deck's own padding and rounds every corner.
-          x: 0
-          y: 0
-          width: service.attached ? parent.width : parent.width - surface.margins.right + clipper.motionInset
-          height: parent.height
+          visible: service.attached
+          anchors.fill: parent
           color: "#000000"
-          radius: service.attached ? 0 : service.cornerRadius
-          bottomLeftRadius: service.cornerRadius
-          border.width: service.attached ? 0 : 1
-          border.color: "#35363a"
+          bottomLeftRadius: service.cardRadius + clipper.motionInset
           antialiasing: true
         }
         Item {

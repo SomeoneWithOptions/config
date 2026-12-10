@@ -77,6 +77,9 @@ PanelWindow {
   readonly property bool attached: barPos === "top" && !(bar && bar.transparent === true)
   readonly property bool attachedRight: attached
     && Math.abs(cardOrigin.x + contentWidth - (screenW - frameInset)) < 2
+  // Pond look for floating cards: frosted slate surface, 20px corners.
+  readonly property int pondRadius: Style.space(20)
+  readonly property int pondShadowPad: Style.space(56)
   readonly property bool reduceMotion: Quickshell.env("DESKTOP_FRAME_REDUCED_MOTION") === "1"
   // Keep reveal imperative: mapping and animating in the same turn lets
   // Wayland miss the first (and fastest) OutExpo frames on a fresh open.
@@ -552,7 +555,8 @@ PanelWindow {
     x: 0
     y: root.cardOrigin.y
     width: root.screenW
-    height: Math.round((root.drawnHeight + Style.cornerRadius) * root.reveal)
+    // Floating, the clip also leaves room below the card for its Pond shadow.
+    height: Math.round((root.drawnHeight + Style.cornerRadius + (root.attached ? 0 : root.pondShadowPad)) * root.reveal)
     clip: true
   }
 
@@ -601,6 +605,19 @@ PanelWindow {
     frameColor: Commons.Color.popups.background
   }
 
+  // Frosted Pond surface under a floating card; the card only clips content.
+  PondCard {
+    parent: revealClip
+    // Re-parenting doesn't keep declaration order; pin the surface under the card.
+    z: -1
+    visible: !root.attached
+    x: card.x
+    y: card.y
+    width: card.width
+    height: card.height
+    radius: root.pondRadius
+  }
+
   BorderSurface {
     parent: revealClip
     id: card
@@ -611,13 +628,13 @@ PanelWindow {
     // While it morphs or grows, the content keeps its own size and the card
     // crops it.
     clip: root.morph < 1 || root.drawnHeight < root.contentHeight - 0.5
-    color: Commons.Color.popups.background
-    borderSpec: root.attached ? Border.none() : root.borderSpec
+    color: root.attached ? Commons.Color.popups.background : "transparent"
+    borderSpec: Border.none()
     padding: root.padding
-    radius: Style.cornerRadius
-    topLeftRadius: root.attached ? 0 : Style.cornerRadius
-    topRightRadius: root.attached ? 0 : Style.cornerRadius
-    bottomRightRadius: root.attachedRight ? 0 : Style.cornerRadius
+    radius: root.attached ? Style.cornerRadius : root.pondRadius
+    topLeftRadius: root.attached ? 0 : root.pondRadius
+    topRightRadius: root.attached ? 0 : root.pondRadius
+    bottomRightRadius: root.attachedRight ? 0 : (root.attached ? Style.cornerRadius : root.pondRadius)
     opacity: 1
     antialiasing: true
 

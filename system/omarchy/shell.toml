@@ -17,31 +17,34 @@ scale-with-font = false
 base-size = 12
 
 [controls]
-normal-color = "#f2f0e8"
+# Pond Float: slate hairlines and soft fills inside panels and dialogs.
+normal-color = "#e7ebf1"
 normal-fill-alpha = 0.04
-normal-border = "#35363a"
+normal-border = "#ccd6e6"
 normal-border-width = 1
-normal-border-alpha = 1.0
-hover-cursor-color = "#f2f0e8"
+normal-border-alpha = 0.12
+hover-cursor-color = "#e7ebf1"
 hover-cursor-fill-alpha = 0.08
-hover-cursor-border = "#555555"
+hover-cursor-border = "#ccd6e6"
 hover-cursor-border-width = 1
-hover-cursor-border-alpha = 1.0
-focus-color = "#f2f0e8"
+hover-cursor-border-alpha = 0.10
+focus-color = "#e7ebf1"
 focus-fill-alpha = 0.08
-focus-border = "#555555"
+focus-border = "#ccd6e6"
 focus-border-width = 1
-focus-border-alpha = 1.0
-selected-color = "#f2f0e8"
-selected-fill-alpha = 0.12
+focus-border-alpha = 0.18
+selected-color = "#e7ebf1"
+selected-fill-alpha = 0.10
 selected-border-width = 0
 
 [popups]
-background = "#000000"
-background-alpha = 1.0
-text = "#f2f0e8"
-border = "#35363a"
-border-alpha = 1.0
+# Pond Float slate, translucent so the layer blur frosts it. Covers panels that
+# draw their own card from this token: superwhisper, Linear, OSD, dropdowns.
+background = "#1b2028"
+background-alpha = 0.82
+text = "#e7ebf1"
+border = "#ccd6e6"
+border-alpha = 0.10
 border-width = 1
 
 [tooltip]

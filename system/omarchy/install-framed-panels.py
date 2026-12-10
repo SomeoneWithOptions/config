@@ -387,10 +387,73 @@ def patch_monitor_panel(text, source):
     )
 
 
+def patch_pond_card(text, source):
+    """Floating cards get the frosted Pond surface; attached drawers keep the strip colour.
+
+    andres.tray/FramePanel.qml carries the same patch by hand."""
+    text = replace_once(
+        text,
+        "    height: Math.round((root.drawnHeight + Style.cornerRadius) * root.reveal)\n    clip: true",
+        """    // Floating, the clip also leaves room below the card for its Pond shadow.
+    height: Math.round((root.drawnHeight + Style.cornerRadius + (root.attached ? 0 : root.pondShadowPad)) * root.reveal)
+    clip: true""",
+        source,
+    )
+    text = replace_once(
+        text,
+        "  readonly property bool reduceMotion:",
+        """  // Pond look for floating cards: frosted slate surface, 20px corners.
+  readonly property int pondRadius: Style.space(20)
+  readonly property int pondShadowPad: Style.space(56)
+  readonly property bool reduceMotion:""",
+        source,
+    )
+    text = replace_once(
+        text,
+        "  BorderSurface {\n    parent: revealClip\n    id: card",
+        """  // Frosted Pond surface under a floating card; the card only clips content.
+  PondCard {
+    parent: revealClip
+    // Re-parenting doesn't keep declaration order; pin the surface under the card.
+    z: -1
+    visible: !root.attached
+    x: card.x
+    y: card.y
+    width: card.width
+    height: card.height
+    radius: root.pondRadius
+  }
+
+  BorderSurface {
+    parent: revealClip
+    id: card""",
+        source,
+    )
+    text = replace_once(
+        text,
+        "    color: Commons.Color.popups.background\n    borderSpec: root.attached ? Border.none() : root.borderSpec",
+        "    color: root.attached ? Commons.Color.popups.background : \"transparent\"\n    borderSpec: Border.none()",
+        source,
+    )
+    return replace_once(
+        text,
+        """    radius: Style.cornerRadius
+    topLeftRadius: root.attached ? 0 : Style.cornerRadius
+    topRightRadius: root.attached ? 0 : Style.cornerRadius
+    bottomRightRadius: root.attachedRight ? 0 : Style.cornerRadius""",
+        """    radius: root.attached ? Style.cornerRadius : root.pondRadius
+    topLeftRadius: root.attached ? 0 : root.pondRadius
+    topRightRadius: root.attached ? 0 : root.pondRadius
+    bottomRightRadius: root.attachedRight ? 0 : (root.attached ? Style.cornerRadius : root.pondRadius)""",
+        source,
+    )
+
+
 def install():
     shell_root = Path(os.environ.get("OMARCHY_SHELL_ROOT", "/usr/share/omarchy/shell"))
     config_root = Path(os.environ.get("OMARCHY_CONFIG_ROOT", Path.home() / ".config/omarchy"))
     frame_join = Path(__file__).parent / "plugins/andres.menu/FrameJoin.qml"
+    pond_card = Path(__file__).parent / "plugins/andres.menu/PondCard.qml"
 
     keyboard_path = shell_root / "Ui/KeyboardPanel.qml"
     keyboard = keyboard_path.read_text()
@@ -666,6 +729,7 @@ def install():
         "  readonly property real _barStripSize: bar ? barThickness + Math.min(gap, 0) : 0",
         keyboard_path,
     )
+    keyboard = patch_pond_card(keyboard, keyboard_path)
 
     plugins_dir = config_root / "plugins"
     plugins_dir.mkdir(parents=True, exist_ok=True)
@@ -691,6 +755,7 @@ def install():
             panel_path.write_text(panel)
             (staged / "FramePanel.qml").write_text(keyboard)
             shutil.copy2(frame_join, staged / "FrameJoin.qml")
+            shutil.copy2(pond_card, staged / "PondCard.qml")
 
             manifest_path = staged / "manifest.json"
             manifest = json.loads(manifest_path.read_text())

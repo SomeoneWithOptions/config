@@ -37,3 +37,37 @@ hl.layer_rule({
   blur = true,
   ignore_alpha = 0.5,
 })
+
+-- Pond launcher card: frost the wallpaper behind its translucent slate fill.
+-- The soft drop shadow stays under the alpha cut, so only the card blurs.
+hl.layer_rule({
+  name = "pond-menu-blur",
+  match = { namespace = "^omarchy-menu$" },
+  blur = true,
+  ignore_alpha = 0.5,
+})
+
+-- Pond panels (Wi-Fi, Bluetooth, audio, tray, ...): same frosted card.
+hl.layer_rule({
+  name = "pond-panel-blur",
+  match = { namespace = "^omarchy-keyboard-panel$" },
+  blur = true,
+  ignore_alpha = 0.5,
+})
+
+-- Volume/brightness OSD shares the translucent [popups] slate.
+hl.layer_rule({
+  name = "pond-osd-blur",
+  match = { namespace = "^omarchy-osd$" },
+  blur = true,
+  ignore_alpha = 0.5,
+})
+
+-- Pond notification cards: frosted like the launcher. Their shadows and the
+-- room around the deck stay under the alpha cut.
+hl.layer_rule({
+  name = "pond-notifications-blur",
+  match = { namespace = "^omarchy-notifications$" },
+  blur = true,
+  ignore_alpha = 0.5,
+})

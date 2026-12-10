@@ -32,22 +32,6 @@ Item {
     }
   }
 
-  Timer {
-    id: initialRowsDelay
-    interval: root.openDuration
-    onTriggered: initialRowsAnimation.restart()
-  }
-
-  NumberAnimation {
-    id: initialRowsAnimation
-    target: root
-    property: "rowReveal"
-    from: 0
-    to: 1
-    duration: 460
-    easing.type: Easing.OutQuart
-  }
-
   NumberAnimation {
     id: closingRowsAnimation
     target: root
@@ -67,18 +51,15 @@ Item {
   function beginOpen() {
     closeTimer.stop()
     closingRowsAnimation.stop()
-    initialRowsDelay.stop()
-    initialRowsAnimation.stop()
     reveal = 0
-    rowReveal = reduceMotion ? 1 : 0
+    // Rows are there the moment the card is: no wait for the card to land.
+    rowReveal = 1
     mounted = true
     opened = true
   }
 
   function startClose() {
     if (!mounted || !opened) return
-    initialRowsDelay.stop()
-    initialRowsAnimation.stop()
     opened = false
     if (reduceMotion || rowReveal <= 0) beginPanelClose()
     else closingRowsAnimation.restart()
@@ -123,7 +104,58 @@ Item {
 
   function ping() { return "ok" }
 
-  property string fontFamily: Style.font.menuFamily
+  // Pond look: proportional UI face instead of the shell's mono menu font.
+  property string fontFamily: "DM Sans"
+  readonly property string symbolFamily: "Material Symbols Rounded"
+  // Outline Material Symbols for the root menu and its submenus, by item id.
+  // Deeper rows (packages, themes, fonts) and brand glyphs keep their Nerd
+  // Font icon.
+  readonly property var pondIcons: ({
+    "apps": "apps", "appearance": "palette", "trigger": "rocket_launch", "setup": "settings",
+    "install": "download", "remove": "delete", "update": "sync", "learn": "school",
+    "system": "power_settings_new",
+    "system.about": "info", "system.screensaver": "animation", "system.lock": "lock",
+    "system.suspend": "bedtime", "system.hibernate": "ac_unit", "system.logout": "logout",
+    "system.snapshots": "history", "system.reboot": "restart_alt", "system.firmware": "memory",
+    "system.shutdown": "power_settings_new",
+    "learn.keybindings": "keyboard", "learn.omarchy": "menu_book", "learn.hyprland": "water_drop",
+    "learn.herdr-keybindings": "keyboard_command_key", "learn.community": "groups",
+    "appearance.theme": "format_paint", "appearance.background": "wallpaper",
+    "appearance.font": "text_fields", "appearance.icons": "interests",
+    "appearance.top-bar": "toolbar", "appearance.dock": "dock_to_bottom",
+    "appearance.windows": "select_window", "appearance.workspace-layout": "dashboard",
+    "appearance.animations-on": "animation", "appearance.animations-off": "motion_photos_off",
+    "trigger.toggle": "toggle_on", "trigger.emoji": "mood", "trigger.clipboard-history": "content_paste",
+    "trigger.reminder": "alarm", "trigger.capture": "photo_camera", "trigger.transcode": "movie",
+    "trigger.share": "share", "trigger.hardware": "developer_board", "trigger.tests": "speed",
+    "setup.default": "star", "setup.plugin": "extension", "setup.security": "shield",
+    "setup.git": "commit", "setup.config": "tune", "setup.keyboard": "keyboard",
+    "setup.input": "mouse", "setup.region": "public", "setup.network": "lan",
+    "install.package": "package_2", "install.ai": "auto_awesome", "install.cli": "terminal",
+    "install.service": "dns", "install.development": "code", "install.editor": "edit_note",
+    "install.style": "brush", "install.gaming": "sports_esports", "install.browser": "language",
+    "install.webapp": "web", "install.terminal": "terminal", "install.tui": "tab",
+    "install.windows": "window", "install.aur": "inventory_2", "install.preinstalls": "inventory",
+    "remove.package": "package_2", "remove.ai": "auto_awesome", "remove.cli": "terminal",
+    "remove.dictation": "mic", "remove.service": "dns", "remove.development": "code",
+    "remove.theme": "format_paint", "remove.icons": "interests", "remove.gaming": "sports_esports",
+    "remove.browser": "language", "remove.webapp": "web", "remove.tui": "tab",
+    "remove.windows": "window", "remove.preinstalls": "inventory", "remove.security": "shield",
+    "remove.factory-reset": "settings_backup_restore",
+    "update.channel": "alt_route", "update.kernel": "memory", "update.config": "tune",
+    "update.themes": "format_paint", "update.icons": "interests", "update.games": "sports_esports",
+    "update.process": "restart_alt", "update.hardware": "developer_board",
+    "update.firmware": "system_update", "update.password": "password", "update.time": "schedule"
+  })
+  function pondIcon(id) {
+    return Object.prototype.hasOwnProperty.call(root.pondIcons, id) ? root.pondIcons[id] : ""
+  }
+  // Pond Float text tones.
+  readonly property color pondText: "#e7ebf1"
+  readonly property color pondIconTone: "#c3cad5"
+  readonly property color pondMuted: "#8a94a4"
+  readonly property color pondPlaceholder: "#6f7889"
+  readonly property color pondHairline: Qt.rgba(0.80, 0.84, 0.90, 0.08)
   // JSONC menu definitions. The shell parses both at startup and merges
   // the user file on top of the defaults, so the keybind → IPC → visible
   // path doesn't have to shell out to bash + jq on every open.
@@ -203,22 +235,28 @@ Item {
   // Bound to the central [menu] section in shell.toml via Commons.Color.qml.
   // Each color already includes its alpha companion (composed in the
   // singleton), so consumers can drop them straight into a Rectangle.
-  property color background: Commons.Color.menu.background
-  property color foreground: Commons.Color.menu.text
-  property color border: Commons.Color.menu.border
+  //
+  // Pond look: the card itself is PondCard (frosted slate), so these hold the
+  // Pond Float palette rather than the [menu] tokens. `background` is the
+  // card's lower tone, used by the scroll scrims and the uninstall dialog.
+  property color background: Qt.rgba(0.094, 0.110, 0.141, 0.96)
+  property color foreground: root.pondText
+  property color border: Qt.rgba(0.80, 0.84, 0.90, 0.10)
   property var borderSpec: Border.surfaceSpec("menu", "border", border, Math.max(1, Style.space(2)))
   property color scrim: Commons.Color.menu.scrim
-  property color selectedBackground: Commons.Color.menu.selectedBackground
-  property color selectedText: Commons.Color.menu.selectedText
-  property color selectedBorder: Commons.Color.menu.selectedBorder
-  property var selectedBorderSpec: Border.surfaceSpec("menu", "selected-border", selectedBorder, 0)
-  readonly property real rowReservedBorderLeft: Border.left(selectedBorderSpec)
-  readonly property real rowReservedBorderRight: Border.right(selectedBorderSpec)
-  readonly property int cornerRadius: Style.cornerRadius
-  property int contentMargin: Style.spacing.panelPadding
-  property int headerHeight: Math.max(Style.space(34), Style.font.title + Style.spacing.controlPaddingY * 2)
-  property int contentSpacing: Style.spacing.md
-  property int baseRowHeight: Math.max(Style.space(50), Style.font.body + Style.spacing.rowPaddingX * 2)
+  property color selectedBackground: Qt.rgba(0.227, 0.259, 0.314, 0.70)
+  property color selectedText: root.pondText
+  property color selectedBorder: "transparent"
+  property var selectedBorderSpec: Border.none()
+  readonly property real rowReservedBorderLeft: 0
+  readonly property real rowReservedBorderRight: 0
+  readonly property int cornerRadius: Style.space(20)
+  readonly property int rowRadius: Style.space(12)
+  property int contentMargin: Style.space(14)
+  property int headerHeight: Math.max(Style.space(48), searchFontSize + Style.spacing.controlPaddingY * 2)
+  readonly property int searchFontSize: Math.round(Style.font.heading * 1.375)
+  property int contentSpacing: Style.space(10)
+  property int baseRowHeight: Math.max(Style.space(44), Style.font.body + Style.spacing.rowPaddingX * 2)
   property int detailRowHeight: Math.max(Style.space(58), Style.font.body + Style.font.caption + Style.spacing.rowPaddingX * 2)
   // How much of the first hidden row stays visible at the fold — enough to
   // read as a cut-off row rather than a bottom border.
@@ -229,7 +267,7 @@ Item {
   property int layoutSerial: 0
   // Menus whose rows carry long labels get the wide card.
   readonly property var wideMenus: ({ "trigger.capture.screenrecord": true, "appearance.font": true, "update.kernel": true })
-  property int cardWidth: Math.min(root.dmenuActive ? Style.space(root.dmenuWidth) : (root.wideMenus[root.activeMenu] === true ? Style.space(520) : Style.space(460)), panel.width - Style.gapsOut * 2)
+  property int cardWidth: Math.min(root.dmenuActive ? Style.space(root.dmenuWidth) : (root.wideMenus[root.activeMenu] === true ? Style.space(480) : Style.space(400)), panel.width - Style.gapsOut * 2)
   property int visibleRowsHeight: root.dmenuActive ? dmenuRowListHeight(layoutSerial, filterText) : rowListHeight(layoutSerial, filterText, searchDivider)
   property int cardHeight: root.dmenuActive
     ? Math.min(contentMargin * 2 + headerHeight + (mode === "input" ? 0 : contentSpacing + visibleRowsHeight), panel.height - Style.gapsOut * 2)
@@ -1130,7 +1168,6 @@ Item {
 
     Qt.callLater(function() {
       root.reveal = 1
-      if (!root.reduceMotion) initialRowsDelay.restart()
       filterInput.forceActiveFocus()
     })
   }
@@ -1164,7 +1201,6 @@ Item {
 
     Qt.callLater(function() {
       root.reveal = 1
-      if (!root.reduceMotion) initialRowsDelay.restart()
       filterInput.forceActiveFocus()
     })
   }
@@ -1216,7 +1252,6 @@ Item {
 
     Qt.callLater(function() {
       root.reveal = 1
-      if (!root.reduceMotion) initialRowsDelay.restart()
       filterInput.forceActiveFocus()
     })
   }
@@ -1687,13 +1722,12 @@ Item {
     readonly property bool barTransparent: bar && bar.transparent !== undefined
       ? bar.transparent === true
       : (!barConfig ? false : (barConfig.background ? barConfig.background === "none" : barConfig.transparent !== false))
-    readonly property bool attached: barPosition === "top" && !barTransparent
-    readonly property int drawerTop: attached
-      ? Math.max(0, barSize - 1)
-      // Under a clear top bar, flush with the window tops (andres.desktop-frame
-      // clearBarGap); anywhere else, the ordinary window gap.
-      : (barPosition === "top" ? barSize + (barTransparent ? 0 : Style.gapsOut * 2) : Style.gapsOut * 2)
-    readonly property int centeredTop: drawerTop
+    // Pond look: the launcher is a floating card in the middle of the screen,
+    // never a drawer hanging from the strip.
+    readonly property bool attached: false
+    readonly property int drawerTop: barPosition === "top" ? barSize + Style.gapsOut : Style.gapsOut * 2
+    // Centered on the whole output, both ways; never tucked under a top bar.
+    readonly property int centeredTop: Math.max(drawerTop, Math.round((height - root.cardHeight) / 2))
     readonly property int effectiveCardTop: cardTop >= 0 ? cardTop : centeredTop
     function freezeCardTop() {
       if (root.mode === "keybindings" && !root.keybindingsLoaded) return
@@ -1735,6 +1769,16 @@ Item {
       transform: Scale { origin.x: rightJoin.width / 2; xScale: -1 }
     }
 
+    // Frosted Pond surface under the card; the card itself only clips content.
+    PondCard {
+      x: card.x
+      y: card.y
+      width: card.width
+      height: card.height
+      radius: root.cornerRadius
+      opacity: card.opacity
+    }
+
     Rectangle {
       id: card
       readonly property int contentTopInset: root.contentMargin
@@ -1748,14 +1792,12 @@ Item {
       topRightRadius: panel.attached ? 0 : root.cornerRadius
       bottomLeftRadius: root.cornerRadius
       bottomRightRadius: root.cornerRadius
-      border.width: panel.attached ? 0 : 1
-      border.color: root.border
+      border.width: 0
       anchors.horizontalCenter: parent.horizontalCenter
-      // Attached, it slides out from under the strip; floating, it drops in a
-      // short way and fades.
+      // Floating, it drops in a short way and fades.
       y: panel.effectiveCardTop - Math.round((1 - root.reveal) * (panel.attached ? height : Style.space(14)))
       opacity: Math.min(1, root.reveal * 1.5)
-      color: root.background
+      color: "transparent"
       clip: true
       antialiasing: true
       smooth: true
@@ -1853,43 +1895,42 @@ Item {
         anchors.leftMargin: card.contentLeftInset
         spacing: root.contentSpacing
 
-        Rectangle {
+        // Pond search: a flat line over a hairline divider, no boxed field.
+        Item {
           width: parent.width
           height: root.headerHeight
-          radius: Math.min(17, height / 2)
-          color: "#121212"
-          border.width: 1
-          border.color: root.filterText ? "#555555" : "#292929"
 
           PanelActionButton {
             id: backButton
             visible: root.activeMenu !== "root"
             enabled: !root.deleteConfirmOpen
             anchors.left: parent.left
-            anchors.leftMargin: Style.space(10)
+            anchors.leftMargin: Style.space(4)
             anchors.verticalCenter: parent.verticalCenter
-            iconText: Commons.I18n.rightToLeft ? "→" : "←"
+            anchors.verticalCenterOffset: -Style.space(3)
+            iconText: Commons.I18n.rightToLeft ? "arrow_forward" : "arrow_back"
             tooltipText: Commons.I18n.t("common.back")
-            foreground: Util.alpha(root.foreground, 0.55)
+            foreground: root.pondMuted
             hoverColor: root.selectedText
-            fontFamily: root.fontFamily
-            fontSize: Style.font.heading
+            fontFamily: root.symbolFamily
+            fontSize: Style.font.iconLarge
             onClicked: root.goBack()
           }
 
           FilterInput {
             id: filterInput
             anchors.left: backButton.visible ? backButton.right : parent.left
-            anchors.leftMargin: backButton.visible ? Style.spacing.sm : Style.space(14)
+            anchors.leftMargin: backButton.visible ? Style.spacing.sm : Style.space(10)
             anchors.right: parent.right
-            anchors.rightMargin: Style.space(14)
+            anchors.rightMargin: Style.space(10)
             anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: -Style.space(3)
             keyHandler: keyCatcher
             // Input-method commits bypass key handling, so the dialog has to refuse them here.
             readOnly: root.deleteConfirmOpen
             color: root.foreground
             font.family: root.fontFamily
-            font.pixelSize: Style.font.heading
+            font.pixelSize: root.searchFontSize
             onTextChanged: if (text !== root.filterText) root.setFilter(text)
           }
 
@@ -1899,13 +1940,21 @@ Item {
             verticalAlignment: Text.AlignVCenter
             visible: !root.filterText && !filterInput.preeditText
             text: root.dmenuActive ? (root.dmenuPrompt + "…") : ((root.item(root.activeMenu) ? (root.item(root.activeMenu).title || root.item(root.activeMenu).label) : "Go") + "…")
-            color: root.foreground
-            opacity: 0.58
+            color: root.pondPlaceholder
             font.family: root.fontFamily
-            font.pixelSize: Style.font.heading
+            font.pixelSize: root.searchFontSize
             elide: Text.ElideRight
           }
 
+          Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: Style.space(4)
+            anchors.rightMargin: Style.space(4)
+            height: 1
+            color: root.pondHairline
+          }
         }
 
         Item {
@@ -1943,7 +1992,7 @@ Item {
                 anchors.rightMargin: Style.space(4)
                 anchors.verticalCenter: parent.verticalCenter
                 height: Style.spacing.hairline
-                color: Util.alpha(root.foreground, 0.2)
+                color: root.pondHairline
               }
             }
 
@@ -1976,11 +2025,37 @@ Item {
               // installed, not to be picked.
               // The entry standing in for this row while Alt is held.
               readonly property var altVariant: root.altHeld && row.kind === "action" ? root.altVariantFor(row.itemId) : null
-              radius: root.cornerRadius
+              radius: root.rowRadius
               opacity: entranceProgress * (row.disabled ? 0.4 : 1)
               transform: Translate { y: -(1 - row.entranceProgress) * Style.space(8) }
-              color: row.hasCursor ? root.selectedBackground : "transparent"
-              borderSpec: row.hasCursor ? root.selectedBorderSpec : Border.none()
+              color: "transparent"
+              borderSpec: Border.none()
+              readonly property string pondGlyph: root.pondIcon(row.altVariant ? row.altVariant.id : row.itemId)
+
+              // Selected row: a soft raised Pond pill, lit from above, no border ring.
+              Rectangle {
+                anchors.fill: parent
+                radius: root.rowRadius
+                visible: row.hasCursor
+                antialiasing: true
+                border.width: 1
+                border.color: Qt.rgba(0.80, 0.84, 0.90, 0.07)
+                gradient: Gradient {
+                  GradientStop { position: 0.0; color: Qt.rgba(0.247, 0.282, 0.341, 0.72) }
+                  GradientStop { position: 1.0; color: Qt.rgba(0.173, 0.200, 0.247, 0.64) }
+                }
+
+                Rectangle {
+                  anchors.top: parent.top
+                  anchors.topMargin: 1
+                  anchors.left: parent.left
+                  anchors.right: parent.right
+                  anchors.leftMargin: root.rowRadius * 0.6
+                  anchors.rightMargin: root.rowRadius * 0.6
+                  height: 1
+                  color: Qt.rgba(0.91, 0.93, 0.98, 0.07)
+                }
+              }
 
               Rectangle {
                 visible: false
@@ -1997,11 +2072,12 @@ Item {
                 id: iconText
                 textFormat: Text.PlainText
                 visible: row.hasIcon && !row.isApp
-                readonly property string glyphFont: row.altVariant ? row.altVariant.iconFont : row.iconFont
-                text: row.altVariant ? row.altVariant.icon : row.icon
-                color: row.hasCursor ? root.selectedText : root.foreground
+                readonly property string glyphFont: row.pondGlyph ? root.symbolFamily : (row.altVariant ? row.altVariant.iconFont : row.iconFont)
+                text: row.pondGlyph ? row.pondGlyph : (row.altVariant ? row.altVariant.icon : row.icon)
+                color: row.hasCursor ? root.selectedText : root.pondIconTone
                 font.family: glyphFont.length > 0 ? glyphFont : root.fontFamily
-                font.pixelSize: Style.font.iconLarge
+                font.weight: row.pondGlyph ? Font.Light : Font.Normal
+                font.pixelSize: row.pondGlyph ? Math.round(Style.font.iconLarge * 1.15) : Style.font.iconLarge
                 width: Style.space(36)
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
@@ -2018,7 +2094,7 @@ Item {
                   text: iconText.text
                 }
                 transform: Translate {
-                  x: Math.round((iconMetrics.advanceWidth / 2 - (iconMetrics.tightBoundingRect.x + iconMetrics.tightBoundingRect.width / 2)) / 100)
+                  x: row.pondGlyph ? 0 : Math.round((iconMetrics.advanceWidth / 2 - (iconMetrics.tightBoundingRect.x + iconMetrics.tightBoundingRect.width / 2)) / 100)
                 }
               }
 
@@ -2057,8 +2133,8 @@ Item {
                   text: row.altVariant ? root.labelFor(row.altVariant) : row.label
                   color: row.hasCursor ? root.selectedText : root.foreground
                   font.family: root.fontFamily
-                  font.pixelSize: Style.font.heading
-                  font.weight: Font.Medium
+                  font.pixelSize: Math.round(Style.font.heading * 0.94)
+                  font.weight: Font.Normal
                   elide: Text.ElideRight
                 }
 
@@ -2068,8 +2144,8 @@ Item {
                   // A parent path's separator points along the reading direction.
                   text: Commons.I18n.rightToLeft && row.kind !== "dmenu" ? row.detail.replace(/ › /g, " ‹ ") : row.detail
                   visible: root.showsDetail(row.itemId, row.detail)
-                  color: root.foreground
-                  opacity: root.isSnapshotRow(row.itemId) ? 0.85 : 0.52
+                  color: root.pondMuted
+                  opacity: root.isSnapshotRow(row.itemId) ? 1 : 0.9
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.bodySmall
                   elide: Text.ElideRight
@@ -2078,7 +2154,7 @@ Item {
 
               Row {
                 id: trail
-                width: Style.space(14)
+                width: Style.font.iconLarge
                 anchors.right: parent.right
                 anchors.rightMargin: root.rowReservedBorderRight + Style.space(8)
                 y: contentColumn.y + labelText.y + (labelText.height - height) / 2
@@ -2097,12 +2173,12 @@ Item {
 
                 Text {
                   textFormat: Text.PlainText
-                  text: row.kind === "menu" || row.kind === "link" ? (Commons.I18n.rightToLeft ? "‹" : "›") : ""
-                  color: row.hasCursor ? root.selectedText : root.foreground
-                  opacity: row.kind === "menu" || row.kind === "link" ? 0.36 : 0
-                  font.family: root.fontFamily
-                  font.pixelSize: Style.font.heading
-                  font.weight: Font.Normal
+                  text: row.kind === "menu" || row.kind === "link" ? (Commons.I18n.rightToLeft ? "chevron_left" : "chevron_right") : ""
+                  color: root.pondMuted
+                  opacity: row.kind === "menu" || row.kind === "link" ? (row.hasCursor ? 0.9 : 0.6) : 0
+                  font.family: root.symbolFamily
+                  font.pixelSize: Style.font.iconLarge
+                  font.weight: Font.Light
                   anchors.verticalCenter: parent.verticalCenter
                 }
               }
@@ -2134,11 +2210,12 @@ Item {
                 anchors.right: parent.right
                 anchors.rightMargin: root.rowReservedBorderRight + Style.space(8)
                 anchors.verticalCenter: parent.verticalCenter
-                iconText: "󰆴"
+                iconText: "delete"
                 tooltipText: Commons.I18n.t("common.uninstall")
                 foreground: Util.alpha(root.selectedText, 0.55)
                 hoverColor: Commons.Color.urgent
-                fontFamily: root.fontFamily
+                fontFamily: root.symbolFamily
+                fontSize: Style.font.iconLarge
                 onClicked: root.requestDeleteSelected()
               }
             }
@@ -2187,10 +2264,10 @@ Item {
             opacity: root.reduceMotion ? 1 : root.rowReveal
 
             Text {
-              text: "󰈉"
-              color: root.selectedText
+              text: "search_off"
+              color: root.pondMuted
               opacity: 0.8
-              font.family: root.fontFamily
+              font.family: root.symbolFamily
               font.pixelSize: Style.font.displayLarge
               horizontalAlignment: Text.AlignHCenter
               width: Style.space(320)

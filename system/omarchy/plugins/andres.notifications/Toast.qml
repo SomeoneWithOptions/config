@@ -3,6 +3,7 @@
 
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import Quickshell
 import qs.Commons
 import qs.Commons as Commons
@@ -75,30 +76,38 @@ Item {
   signal linkOpened()
 
   readonly property bool critical: row.urgency === 2
-  readonly property color dimColor: Qt.darker(Commons.Color.notifications.text, 1.4)
-  // Old "macOS" card look: title in text colour, everything else muted.
-  readonly property color textColor: Commons.Color.notifications.text
-  readonly property color secondaryColor: Qt.rgba(textColor.r, textColor.g, textColor.b, 0.62)
+  // Pond Float "Wash" card: the surface is always slate (PondCard), so the
+  // text is Pond's light foreground rather than the theme's notification text.
+  readonly property color textColor: "#e7ebf1"
+  readonly property color secondaryColor: Qt.rgba(0.906, 0.922, 0.945, 0.60)
+  readonly property color dimColor: Qt.rgba(0.906, 0.922, 0.945, 0.38)
   readonly property color bodyColor: secondaryColor
+  readonly property color edgeColor: Qt.rgba(0.80, 0.84, 0.90, 0.09)
+  readonly property color lilac: "#c4a7f7"
+  // Urgency never touches the edge: it is a rose wash from the top-left
+  // corner and a rose app name.
+  readonly property color rose: "#e5a2b5"
   readonly property string fontFamily: "DM Sans"
-  readonly property color accentColor: critical ? Commons.Color.urgent
-                                               : (row.urgency === 0 ? dimColor : Commons.Color.notifications.countdown)
   readonly property bool hasBody: String(row.body || "").length > 0
   readonly property bool redacted: Store.redacted(row)
-  // Omarchy's own toasts and bare notify-send calls name no source worth a
-  // letter, and a summary that opens with its own glyph already has its mark.
-  readonly property bool anonymous: row.app === "omarchy-action" || row.app === "notify-send"
   readonly property bool glyphLed: Delivery.summaryStartsWithGlyph(row.summary)
-  readonly property real contentPaddingY: Style.space(12)
-  // Small header (icon + APP NAME), hidden for System toasts led by a glyph.
-  readonly property bool showHeader: !(row.app === "omarchy-action" && glyphLed)
-  readonly property real photoSize: thumb.photo ? Style.space(56) : 0
+  readonly property real radius: Style.space(20)
+  readonly property real hairline: 1
+  readonly property real contentPaddingX: Style.space(14)
+  readonly property real contentPaddingY: Style.space(14)
+  readonly property real iconSize: Style.space(36)
+  readonly property real gutter: Style.space(12)
+  readonly property real photoSize: thumb.photo ? Style.space(44) : 0
+  // Where the text column starts; the action pills line up under it.
+  readonly property real textStart: contentPaddingX + iconSize + gutter
 
   function displayApp() {
     var a = String(row.app || "")
     if (a === "notify-send") return "Script"
     if (a === "omarchy-action") return "System"
-    return a.length > 0 ? a : "Notification"
+    if (a.length === 0) return "Notification"
+    // Sentence case: senders name themselves "slack", "Slack" or "SLACK".
+    return a.length > 1 && a === a.toLowerCase() ? a.charAt(0).toUpperCase() + a.slice(1) : a
   }
   // A card behind the front of a collapsed deck is a shape: the cards are
   // translucent, so its text would read through the one in front. The text
@@ -173,9 +182,10 @@ Item {
   readonly property string arrival: String(row.ts) + ":" + String(row.duration)
   property bool reloading: false
   onArrivalChanged: {
+    // Reloading first: the countdown snaps rather than glides back up.
+    reloading = true
     remaining = Number(row.duration || 0)
     thumb.failed = 0
-    reloading = true
     Qt.callLater(function() { card.reloading = false })
   }
 
@@ -202,20 +212,21 @@ Item {
   // action area: that area's height derives from the card's, so subtracting it
   // back out is a binding loop. hasBody, not bodyBox.visible: Item.visible
   // includes ancestors, and an inactive output must not shrink the measurement.
-  readonly property real headerBlock: showHeader ? header.height + column.spacing : 0
+  readonly property real headerBlock: header.height + column.spacing
   readonly property real textBlock:
       headerBlock + headline.height + (hasBody ? column.spacing + bodyBox.height : 0)
 
-  // The same block at its two-line height: the icon is centred on this so a
+  // The same block at its two-line height: the photo is centred on this so a
   // body opening on hover does not walk it down the card.
   readonly property real restingBlock:
       headerBlock + headline.height + (hasBody ? column.spacing + bodyBox.restHeight : 0)
 
-  // A block shorter than the mark is centred against it, measured at rest.
-  readonly property real textOffset: Math.max(0, (photoSize - restingBlock) / 2)
+  // A block shorter than the icon or photo is centred against it, at rest.
+  readonly property real markSize: Math.max(iconSize, photoSize)
+  readonly property real textOffset: Math.max(0, (markSize - restingBlock) / 2)
 
-  readonly property real fixedHeight: plate.borderTop + plate.borderBottom
-      + contentPaddingY * 2 + Math.max(photoSize, textOffset + textBlock)
+  readonly property real fixedHeight: hairline * 2
+      + contentPaddingY * 2 + Math.max(markSize, textOffset + textBlock)
 
   // The height this card's *state* implies, a step function the deck lays out
   // from. Feeding a mid-animation height back into the layout stalls the stack.
@@ -236,26 +247,71 @@ Item {
   // card is at opacity 0 and costs no drawing; `enabled` refuses the pointer.
   enabled: !place.hidden && !place.leaving
 
-  // BorderSurface keeps gradients and per-side border widths; content below is
-  // inset by those exact widths.
-  BorderSurface {
+  // A shorter shadow than PondCard's own: cards stack, and the deck's layer
+  // leaves only a little room around them. Alpha stays under the blur rule's
+  // ignore_alpha cut, so only the card itself is frosted.
+  RectangularShadow {
+    visible: !card.recordingData
+    width: body.width
+    height: body.height
+    offset: Qt.vector2d(0, Style.space(6))
+    radius: card.radius
+    blur: Style.space(20)
+    spread: -Style.space(4)
+    color: Qt.rgba(0.012, 0.016, 0.024, 0.38)
+  }
+  RectangularShadow {
+    visible: !card.recordingData
+    width: body.width
+    height: body.height
+    offset: Qt.vector2d(0, 1.5)
+    radius: card.radius
+    blur: 3
+    color: Qt.rgba(0.012, 0.016, 0.024, 0.40)
+  }
+
+  PondCard {
     id: plate
     visible: !card.recordingData
     width: body.width
     height: body.height
-    radius: Style.cornerRadius
-    color: Commons.Color.notifications.background
-    borderSpec: Border.surfaceSpec("notifications", "border", Commons.Color.notifications.border,
-                                   Math.max(1, Style.space(2)))
+    radius: card.radius
+    shadowed: false
   }
 
-  // The keyboard's card is tinted with the theme's hover fill, buttons and all.
+  // Urgent: a soft rose wash from the top-left corner, clipped to the card.
+  Shape {
+    visible: card.critical && !card.recordingData
+    width: body.width
+    height: body.height
+    preferredRendererType: Shape.CurveRenderer
+    ShapePath {
+      strokeWidth: -1
+      fillGradient: RadialGradient {
+        centerX: 0; centerY: 0
+        focalX: 0; focalY: 0
+        centerRadius: Style.space(180)
+        GradientStop { position: 0.0; color: Qt.rgba(0.898, 0.635, 0.710, 0.24) }
+        GradientStop { position: 1.0; color: Qt.rgba(0.898, 0.635, 0.710, 0) }
+      }
+      PathRectangle {
+        x: 0.5; y: 0.5
+        width: body.width - 1
+        height: body.height - 1
+        radius: card.radius
+      }
+    }
+  }
+
+  // Hover lifts the card a shade; the keyboard's card takes the theme's hover
+  // fill, buttons and all.
   Rectangle {
     anchors.fill: plate
-    anchors { leftMargin: plate.borderLeft; rightMargin: plate.borderRight
-              topMargin: plate.borderTop; bottomMargin: plate.borderBottom }
-    visible: card.selected && !card.recordingData
-    color: Style.hoverFillFor(Commons.Color.notifications.text, Commons.Color.accent)
+    anchors.margins: card.hairline
+    radius: card.radius - card.hairline
+    visible: !card.recordingData && (card.selected || card.hovered)
+    color: card.selected ? Style.hoverFillFor(card.textColor, Commons.Color.accent)
+                         : Qt.rgba(1, 1, 1, 0.035)
   }
 
   Item {
@@ -317,100 +373,176 @@ Item {
       id: layout
       // Top-anchored: centred content would slide up as the card grows.
       anchors { left: parent.left; right: parent.right; top: parent.top
-                leftMargin: plate.contentLeftInset + Style.space(16)
-                rightMargin: plate.contentRightInset + Style.space(14)
-                topMargin: plate.contentTopInset + card.contentPaddingY }
-      spacing: Style.space(12)
+                leftMargin: card.hairline + card.contentPaddingX
+                rightMargin: card.hairline + card.contentPaddingX
+                topMargin: card.hairline + card.contentPaddingY }
+      spacing: card.gutter
+
+      // The app's mark: its icon on a frosted disc, else the sender's glyph,
+      // else the app's initial.
+      Item {
+        id: iconSlot
+        width: card.iconSize
+        height: card.iconSize
+        opacity: card.contentOpacity
+        readonly property bool pictured: headerImg.status === Image.Ready
+        readonly property bool glyphed: !pictured && String(card.row.glyph || "").length > 0
+
+        Rectangle {
+          anchors.fill: parent
+          radius: width / 2
+          antialiasing: true
+          color: Qt.rgba(1, 1, 1, 0.07)
+          border.width: card.hairline
+          border.color: card.edgeColor
+        }
+
+        Image {
+          id: headerImg
+          anchors.centerIn: parent
+          width: Style.space(22)
+          height: Style.space(22)
+          source: card.reloading || thumb.photo ? "" : thumb.best
+          onStatusChanged: thumb.giveUp(status)
+          fillMode: Image.PreserveAspectFit
+          sourceSize.width: Style.space(22) * Screen.devicePixelRatio
+          sourceSize.height: Style.space(22) * Screen.devicePixelRatio
+          asynchronous: true
+          smooth: true
+          mipmap: true
+          // A one-colour icon is tinted with the card's text colour.
+          opacity: thumb.mono ? 0.85 : 1
+          layer.enabled: visible && thumb.mono
+          layer.effect: MultiEffect {
+            brightness: 1.0
+            colorization: 1.0
+            colorizationColor: card.critical ? card.rose : card.textColor
+          }
+        }
+
+        Text {
+          anchors.centerIn: parent
+          visible: !iconSlot.pictured
+          readonly property string glyph: String(card.row.glyph || "")
+          text: iconSlot.glyphed ? glyph : card.displayApp().charAt(0).toUpperCase()
+          textFormat: Text.PlainText
+          color: card.critical ? card.rose : card.textColor
+          font.family: iconSlot.glyphed && Delivery.omarchyGlyph(glyph) ? "omarchy" : card.fontFamily
+          font.pixelSize: Style.font.body
+          font.weight: Font.DemiBold
+          renderType: Text.NativeRendering
+        }
+      }
 
       Column {
         id: column
         y: card.textOffset
-        width: layout.width - (thumb.photo ? card.photoSize + layout.spacing : 0)
-        spacing: Style.space(3)
+        width: layout.width - card.iconSize - layout.spacing
+               - (thumb.photo ? card.photoSize + layout.spacing : 0)
+        spacing: Style.space(2)
 
-        // Header: small icon + APP NAME.
+        // App name, and on the right the time, which hover turns into ×.
         Item {
           id: header
-          visible: card.showHeader
           width: parent.width
-          height: Math.max(headerIcon.height, appName.implicitHeight) + Style.space(2)
+          height: Math.max(appName.implicitHeight, Style.space(18))
           opacity: card.contentOpacity
-
-          Item {
-            id: headerIcon
-            readonly property bool pictured: headerImg.status === Image.Ready
-            readonly property bool glyphed: !pictured && String(card.row.glyph || "").length > 0
-            anchors.left: parent.left
-            anchors.top: parent.top
-            width: pictured || glyphed ? Style.space(18) : 0
-            height: Style.space(18)
-
-            Image {
-              id: headerImg
-              anchors.fill: parent
-              source: card.reloading || thumb.photo ? "" : thumb.best
-              onStatusChanged: thumb.giveUp(status)
-              fillMode: Image.PreserveAspectFit
-              sourceSize.width: Style.space(18) * Screen.devicePixelRatio
-              sourceSize.height: Style.space(18) * Screen.devicePixelRatio
-              asynchronous: true
-              smooth: true
-              mipmap: true
-              // A one-colour icon is tinted with the theme's text colour.
-              opacity: thumb.mono ? 0.85 : 1
-              layer.enabled: visible && thumb.mono
-              layer.effect: MultiEffect {
-                brightness: 1.0
-                colorization: 1.0
-                colorizationColor: card.textColor
-              }
-            }
-
-            Text {
-              anchors.centerIn: parent
-              visible: headerIcon.glyphed
-              text: String(card.row.glyph || "")
-              textFormat: Text.PlainText
-              color: card.secondaryColor
-              font.family: Delivery.omarchyGlyph(card.row.glyph) ? "omarchy" : card.fontFamily
-              font.pixelSize: Style.font.body
-              renderType: Text.NativeRendering
-            }
-          }
 
           Text {
             id: appName
-            anchors.left: headerIcon.right
-            anchors.leftMargin: headerIcon.width > 0 ? Style.space(6) : 0
-            anchors.right: parent.right
-            anchors.verticalCenter: headerIcon.verticalCenter
-            text: card.displayApp().toUpperCase()
+            anchors.left: parent.left
+            anchors.right: rightSide.left
+            anchors.rightMargin: Style.space(8)
+            anchors.verticalCenter: parent.verticalCenter
+            text: card.displayApp()
             textFormat: Text.PlainText
-            color: card.secondaryColor
+            color: card.critical ? card.rose : card.secondaryColor
             font.family: card.fontFamily
             font.pixelSize: Style.font.caption
             font.weight: Font.Medium
-            font.letterSpacing: 0.8
             elide: Text.ElideRight
             renderType: Text.NativeRendering
           }
+
+          // The time and the hover close mark share one square and
+          // crossfade, so nothing in the row moves.
+          Item {
+            id: rightSide
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(stamp.implicitWidth, shut.implicitWidth)
+            height: Math.max(stamp.implicitHeight, shut.implicitHeight)
+
+            Text {
+              textFormat: Text.PlainText
+              id: stamp
+              anchors.right: parent.right
+              anchors.verticalCenter: parent.verticalCenter
+              text: card.ago()
+              color: card.dimColor
+              opacity: card.hovered ? 0 : 1
+              visible: opacity > 0.01
+              font.family: card.fontFamily
+              font.pixelSize: Style.font.caption
+              renderType: Text.NativeRendering
+              Behavior on opacity { NumberAnimation { duration: card.fade; easing.type: Easing.InOutQuad } }
+            }
+
+            Item {
+              id: shut
+              anchors.right: parent.right
+              anchors.verticalCenter: parent.verticalCenter
+              implicitWidth: Style.space(20)
+              implicitHeight: Style.space(20)
+              enabled: card.hovered
+              opacity: card.hovered ? 1 : 0
+              visible: opacity > 0.01
+              readonly property bool hot: card.pointerOver(shut)
+              Behavior on opacity { NumberAnimation { duration: card.fade; easing.type: Easing.InOutQuad } }
+
+              Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                antialiasing: true
+                color: shut.hot ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.07)
+                Behavior on color { ColorAnimation { duration: Style.duration(120) } }
+              }
+
+              Text {
+                id: closeMark
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: "×"
+                color: shut.hot ? card.textColor : card.secondaryColor
+                font.family: card.fontFamily
+                font.pixelSize: Style.font.body
+                renderType: Text.NativeRendering
+              }
+
+              MouseArea {
+                anchors.fill: parent
+                anchors.margins: -Style.space(3)
+                cursorShape: Qt.PointingHandCursor
+                onClicked: card.dismissed()
+              }
+            }
+          }
         }
 
-        // Title, marks, and when it arrived.
+        // Title and its marks.
         Item {
           id: headline
           width: parent.width
-          height: Math.max(title.implicitHeight, rightSide.height)
+          height: title.implicitHeight
           opacity: card.contentOpacity
 
           Text {
             textFormat: Text.PlainText
             id: title
             anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(1, parent.width - rightSide.width
-                   - (titleMarks.visible ? titleMarks.width + Style.space(7) : 0)
-                   - Style.space(8))
+            anchors.top: parent.top
+            width: Math.max(1, parent.width
+                   - (titleMarks.visible ? titleMarks.width + Style.space(7) : 0))
             text: card.redacted ? I18n.t("notifications.redactedSummary") : String(card.row.summary || "")
             color: card.textColor
             font.family: card.fontFamily
@@ -447,66 +579,6 @@ Item {
               }
             }
           }
-
-          Row {
-            id: rightSide
-            anchors.right: parent.right
-            anchors.verticalCenter: title.verticalCenter
-            spacing: Style.space(5)
-
-            // The time and the hover close mark share one square and
-            // crossfade, so nothing in the headline moves.
-            Item {
-              width: Math.max(stamp.implicitWidth, shut.implicitWidth)
-              height: Math.max(stamp.implicitHeight, shut.implicitHeight)
-              anchors.verticalCenter: parent.verticalCenter
-
-              Text {
-                textFormat: Text.PlainText
-                id: stamp
-                anchors.centerIn: parent
-                text: card.ago()
-                color: card.secondaryColor
-                opacity: card.hovered ? 0 : 1
-                visible: opacity > 0.01
-                font.family: card.fontFamily
-                font.pixelSize: Style.font.caption
-                renderType: Text.NativeRendering
-                Behavior on opacity { NumberAnimation { duration: card.fade; easing.type: Easing.InOutQuad } }
-              }
-
-              Item {
-                id: shut
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                implicitWidth: closeMark.implicitWidth + Style.space(6)
-                implicitHeight: closeMark.implicitHeight
-                enabled: card.hovered
-                opacity: card.hovered ? 1 : 0
-                visible: opacity > 0.01
-                readonly property bool hot: card.pointerOver(shut)
-                Behavior on opacity { NumberAnimation { duration: card.fade; easing.type: Easing.InOutQuad } }
-
-                Text {
-                  id: closeMark
-                  anchors.centerIn: parent
-                  textFormat: Text.PlainText
-                  text: "×"
-                  color: shut.hot ? card.textColor : card.secondaryColor
-                  font.family: card.fontFamily
-                  font.pixelSize: Style.font.subtitle
-                  renderType: Text.NativeRendering
-                }
-
-                MouseArea {
-                  anchors.fill: parent
-                  anchors.margins: -Style.space(3)
-                  cursorShape: Qt.PointingHandCursor
-                  onClicked: card.dismissed()
-                }
-              }
-            }
-          }
         }
 
         FontMetrics {
@@ -528,7 +600,7 @@ Item {
           textFormat: Text.StyledText
           text: card.redacted ? I18n.t("notifications.redactedBody") : String(card.row.bodyRich || "")
           color: card.bodyColor
-          linkColor: Commons.Color.notifications.countdown
+          linkColor: card.lilac
           font.family: card.fontFamily
           font.pixelSize: Style.font.body
           lineHeight: 1.35
@@ -541,7 +613,7 @@ Item {
         }
       }
 
-      // Photo preview (screenshots, avatars): rounded, right side.
+      // Photo preview (screenshots, avatars): a disc on the right, like the icon.
       Item {
         id: photoSlot
         visible: thumb.photo
@@ -552,7 +624,8 @@ Item {
 
         Rectangle {
           anchors.fill: parent
-          radius: Style.space(10)
+          radius: width / 2
+          antialiasing: true
           color: Qt.rgba(1, 1, 1, 0.05)
         }
 
@@ -583,42 +656,46 @@ Item {
           anchors.fill: picture
           visible: false
           layer.enabled: true
-          radius: Style.space(9)
+          radius: width / 2
           color: "black"
+        }
+
+        // Hairline ring over the picture's edge.
+        Rectangle {
+          anchors.fill: parent
+          radius: width / 2
+          antialiasing: true
+          color: "transparent"
+          border.width: card.hairline
+          border.color: Qt.rgba(1, 1, 1, 0.08)
         }
       }
     }
 
-    // The buttons, as a bar along the card's bottom edge: a hairline above,
-    // equal segments split by hairlines, three to a line, and a short last line
-    // stretched across. Drawn in the card because the surface is clipped. In
-    // an open deck only the card under the pointer, or the keyboard, has them;
-    // otherwise the front card of each deck does.
+    // The buttons, as pills under the text column, wrapping onto more lines
+    // when they don't fit. In an open deck only the card under the pointer,
+    // or the keyboard, has them; otherwise the front card of each deck does.
     Item {
       id: deedArea
       anchors { left: parent.left; right: parent.right; bottom: parent.bottom
-                leftMargin: plate.borderLeft; rightMargin: plate.borderRight
-                bottomMargin: plate.borderBottom }
+                leftMargin: card.textStart + card.hairline
+                rightMargin: card.contentPaddingX + card.hairline }
 
       readonly property bool shown: card.allDeeds.length > 0 && (card.expanded ? card.hovered : card.place.front)
-      readonly property int columns: Math.max(1, Math.min(3, card.allDeeds.length))
-      readonly property int rows: Math.ceil(card.allDeeds.length / columns)
-      readonly property real rule: 1
-      readonly property color ruleColor: Qt.rgba(card.dimColor.r, card.dimColor.g, card.dimColor.b, 0.35)
-      readonly property real segmentHeight: Style.spacing.controlHeight + Style.space(6)
-      readonly property real barHeight: rows * (rule + segmentHeight)
+      readonly property real bottomPad: card.contentPaddingY + card.hairline
       // What the state asks for; the drawn height is whatever slack the
       // scene has given the card so far.
-      readonly property real wanted: shown ? barHeight : 0
+      readonly property real wanted: shown ? Math.ceil(pills.implicitHeight) + bottomPad : 0
       height: Math.max(0, card.drawnHeight - card.fixedHeight)
       visible: height > 0
       clip: true
 
-      Item {
-        id: deedRow
+      Flow {
+        id: pills
         anchors.bottom: parent.bottom
+        anchors.bottomMargin: deedArea.bottomPad
         width: parent.width
-        height: deedArea.barHeight
+        spacing: Style.space(6)
         opacity: deedArea.shown ? 1 : 0
         visible: opacity > 0.01
         Behavior on opacity { NumberAnimation { duration: card.fade; easing.type: Easing.InOutQuad } }
@@ -628,24 +705,48 @@ Item {
           DeedButton {
             required property var modelData
             required property int index
-            readonly property int line: Math.floor(index / deedArea.columns)
-            readonly property int slot: index % deedArea.columns
-            readonly property int perLine: line < deedArea.rows - 1 ? deedArea.columns
-                                           : card.allDeeds.length - line * deedArea.columns
-            // Where the segment starts in reading order; the first action
-            // sits on the right in a right-to-left language.
-            readonly property real start: Math.round(slot * deedRow.width / perLine)
             deed: modelData
             toast: card
+            primary: index === 0
             hint: card.selected && index < 9 ? String(index + 1) : ""
-            rule: deedArea.rule
-            ruleColor: deedArea.ruleColor
-            leftRule: slot > 0
-            width: Math.round((slot + 1) * deedRow.width / perLine) - start
-            x: card.LayoutMirroring.enabled ? deedRow.width - start - width : start
-            y: line * (deedArea.rule + deedArea.segmentHeight)
-            height: deedArea.rule + deedArea.segmentHeight
+            maxWidth: pills.width
           }
+        }
+      }
+    }
+
+    // Time left before the card goes: a hairline along the bottom edge that
+    // stops while the card is held (paused) and is absent when it never expires.
+    Item {
+      id: countdown
+      readonly property real total: Number(card.row.duration || 0)
+      visible: total > 0 && !card.critical && (card.expanded || card.place.front)
+      opacity: card.contentOpacity
+      anchors { left: parent.left; right: parent.right; bottom: parent.bottom
+                leftMargin: card.radius; rightMargin: card.radius; bottomMargin: card.hairline + 1 }
+      height: 2
+
+      Rectangle {
+        anchors.fill: parent
+        radius: 1
+        color: Qt.rgba(1, 1, 1, 0.06)
+      }
+      Rectangle {
+        // Mirrored with the card, so it drains toward the reading start.
+        anchors.left: parent.left
+        height: parent.height
+        radius: 1
+        width: parent.width * Math.max(0, Math.min(1, card.remaining / Math.max(1, countdown.total)))
+        Behavior on width {
+          // The clock ticks every 500ms; glide between ticks, but snap back
+          // up when an update resets it.
+          enabled: !card.reloading
+          NumberAnimation { duration: 500; easing.type: Easing.Linear }
+        }
+        gradient: Gradient {
+          orientation: Gradient.Horizontal
+          GradientStop { position: 0.0; color: Qt.rgba(0.769, 0.655, 0.969, 0.35) }
+          GradientStop { position: 1.0; color: card.lilac }
         }
       }
     }
@@ -674,7 +775,7 @@ Item {
     image: String(card.row.image || "")
     recordingPath: card.recordingData ? card.recordingData.videoPath : ""
     accent: card.recordingData ? card.recordingData.accent : Commons.Color.urgent
-    cornerRadius: Style.cornerRadius
+    cornerRadius: card.radius
     onPlayRequested: card.recordingAction("play")
     onUploadRequested: card.recordingAction("upload")
     onDeleteRequested: card.recordingAction("delete")

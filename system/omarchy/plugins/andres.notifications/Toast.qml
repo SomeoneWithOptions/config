@@ -177,27 +177,66 @@ Item {
   // An update (replaces_id) rewrites the row in place with a new arrival
   // time, and gets a fresh display period of its own duration. Its picture
   // may be new at the same path, so the image is read again too.
-  property real remaining: Number(row.duration || 0)
-  readonly property bool ticking: Number(row.duration || 0) > 0 && !paused
+  readonly property real total: Number(row.duration || 0)
+  property real remaining: total
+  readonly property bool ticking: total > 0 && !paused
   readonly property string arrival: String(row.ts) + ":" + String(row.duration)
   property bool reloading: false
   onArrivalChanged: {
-    // Reloading first: the countdown snaps rather than glides back up.
     reloading = true
-    remaining = Number(row.duration || 0)
+    // A fresh display period: drop the old run rather than banking it.
+    runningSince = 0
+    remaining = total
     thumb.failed = 0
     Qt.callLater(function() { card.reloading = false })
+    restartClock()
+  }
+  onTickingChanged: restartClock()
+  Component.onCompleted: restartClock()
+
+  // One clock for the expiry and the countdown line, so the line reaches
+  // its end the moment the card goes. A pause banks the time actually left.
+  property double runningSince: 0
+  property real remainingAtStart: 0
+  // 1 → 0, drawn by the countdown line; a linear drain over what is left.
+  property real fraction: 1
+
+  function restartClock() {
+    if (runningSince > 0) {
+      remaining = Math.max(0, remainingAtStart - (Date.now() - runningSince))
+      runningSince = 0
+    }
+    drain.stop()
+    expiry.stop()
+    fraction = total > 0 ? Math.max(0, Math.min(1, remaining / total)) : 1
+    if (!ticking || remaining <= 0) return
+    runningSince = Date.now()
+    remainingAtStart = remaining
+    expiry.interval = Math.max(1, Math.round(remaining))
+    expiry.start()
+    drain.duration = expiry.interval
+    drain.start()
   }
 
-  // Coarse: nothing draws the time left, only the expiry needs it.
   Timer {
-    interval: 500
-    repeat: true
-    running: card.ticking && card.remaining > 0
+    id: expiry
+    repeat: false
     onTriggered: {
-      card.remaining -= interval
-      if (card.remaining <= 0) card.expired()
+      card.runningSince = 0
+      card.remaining = 0
+      card.fraction = 0
+      card.expired()
     }
+  }
+
+  // Not Style.duration: the line is a clock, not decoration, so it runs even
+  // with animations turned off.
+  NumberAnimation {
+    id: drain
+    target: card
+    property: "fraction"
+    to: 0
+    easing.type: Easing.Linear
   }
 
   width: cardWidth
@@ -216,17 +255,18 @@ Item {
   readonly property real textBlock:
       headerBlock + headline.height + (hasBody ? column.spacing + bodyBox.height : 0)
 
-  // The same block at its two-line height: the photo is centred on this so a
+  // The same block at its two-line height: the icon is centred on this so a
   // body opening on hover does not walk it down the card.
   readonly property real restingBlock:
       headerBlock + headline.height + (hasBody ? column.spacing + bodyBox.restHeight : 0)
 
   // A block shorter than the icon or photo is centred against it, at rest.
-  readonly property real markSize: Math.max(iconSize, photoSize)
-  readonly property real textOffset: Math.max(0, (markSize - restingBlock) / 2)
+  readonly property real textOffset: Math.max(0, (iconSize - restingBlock) / 2)
+  // The photo hangs under the app row, whose time and × run to the card's edge.
+  readonly property real photoBottom: thumb.photo ? textOffset + headerBlock + photoSize : 0
 
   readonly property real fixedHeight: hairline * 2
-      + contentPaddingY * 2 + Math.max(markSize, textOffset + textBlock)
+      + contentPaddingY * 2 + Math.max(iconSize, photoBottom, textOffset + textBlock)
 
   // The height this card's *state* implies, a step function the deck lays out
   // from. Feeding a mid-animation height back into the layout stalls the stack.
@@ -444,7 +484,9 @@ Item {
         // App name, and on the right the time, which hover turns into ×.
         Item {
           id: header
-          width: parent.width
+          // Over the photo column too, so the time and × sit at the card's
+          // edge. Mirrored, the column lays it out toward the left instead.
+          width: parent.width + (thumb.photo ? card.photoSize + layout.spacing : 0)
           height: Math.max(appName.implicitHeight, Style.space(18))
           opacity: card.contentOpacity
 
@@ -619,7 +661,7 @@ Item {
         visible: thumb.photo
         width: card.photoSize
         height: card.photoSize
-        y: Math.max(0, (card.restingBlock - height) / 2)
+        y: card.textOffset + card.headerBlock
         opacity: card.contentOpacity
 
         Rectangle {
@@ -719,8 +761,7 @@ Item {
     // stops while the card is held (paused) and is absent when it never expires.
     Item {
       id: countdown
-      readonly property real total: Number(card.row.duration || 0)
-      visible: total > 0 && !card.critical && (card.expanded || card.place.front)
+      visible: card.total > 0 && !card.critical && (card.expanded || card.place.front)
       opacity: card.contentOpacity
       anchors { left: parent.left; right: parent.right; bottom: parent.bottom
                 leftMargin: card.radius; rightMargin: card.radius; bottomMargin: card.hairline + 1 }
@@ -736,13 +777,7 @@ Item {
         anchors.left: parent.left
         height: parent.height
         radius: 1
-        width: parent.width * Math.max(0, Math.min(1, card.remaining / Math.max(1, countdown.total)))
-        Behavior on width {
-          // The clock ticks every 500ms; glide between ticks, but snap back
-          // up when an update resets it.
-          enabled: !card.reloading
-          NumberAnimation { duration: 500; easing.type: Easing.Linear }
-        }
+        width: parent.width * card.fraction
         gradient: Gradient {
           orientation: Gradient.Horizontal
           GradientStop { position: 0.0; color: Qt.rgba(0.769, 0.655, 0.969, 0.35) }

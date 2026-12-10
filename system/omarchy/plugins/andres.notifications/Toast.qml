@@ -77,16 +77,24 @@ Item {
   readonly property bool critical: row.urgency === 2
   // Pond Float "Wash" card: the surface is always slate (PondCard), so the
   // text is Pond's light foreground rather than the theme's notification text.
+  // Kept near-opaque so a message reads over any wallpaper: hierarchy comes
+  // from size and weight, not from fading the text into the glass.
   readonly property color textColor: "#e7ebf1"
-  readonly property color secondaryColor: Qt.rgba(0.906, 0.922, 0.945, 0.60)
-  readonly property color dimColor: Qt.rgba(0.906, 0.922, 0.945, 0.38)
-  readonly property color bodyColor: secondaryColor
+  readonly property color secondaryColor: Qt.rgba(0.906, 0.922, 0.945, 0.85)
+  readonly property color dimColor: Qt.rgba(0.906, 0.922, 0.945, 0.66)
+  readonly property color bodyColor: Qt.rgba(0.906, 0.922, 0.945, 0.94)
+  // DM Sans is variable: body text sits between Regular and Medium.
+  readonly property var bodyAxes: ({ "wght": 450 })
+  // How far the frosted card is filled in (PondCard.solidity): ~90% opaque.
+  readonly property real cardSolidity: 0.58
   readonly property color edgeColor: Qt.rgba(0.80, 0.84, 0.90, 0.09)
   readonly property color lilac: "#c4a7f7"
   // Urgency never touches the edge: it is a rose wash from the top-left
   // corner and a rose app name.
   readonly property color rose: "#e5a2b5"
   readonly property string fontFamily: "DM Sans"
+  // Text uses QtRendering: NativeRendering at a fractional scale (1.5x) snaps
+  // DM Sans glyphs to whole pixels and splits words ("inv ite", "comm ents").
   readonly property bool hasBody: String(row.body || "").length > 0
   readonly property bool redacted: Store.redacted(row)
   readonly property real radius: Style.space(20)
@@ -312,6 +320,7 @@ Item {
     height: body.height
     radius: card.radius
     shadowed: false
+    solidity: card.cardSolidity
   }
 
   // Urgent: a soft rose wash from the top-left corner, clipped to the card.
@@ -464,7 +473,7 @@ Item {
           font.family: iconSlot.glyphed && Delivery.omarchyGlyph(glyph) ? "omarchy" : card.fontFamily
           font.pixelSize: Style.font.body
           font.weight: Font.DemiBold
-          renderType: Text.NativeRendering
+          renderType: Text.QtRendering
         }
       }
 
@@ -494,10 +503,11 @@ Item {
             textFormat: Text.PlainText
             color: card.critical ? card.rose : card.secondaryColor
             font.family: card.fontFamily
-            font.pixelSize: Style.font.caption
-            font.weight: Font.Medium
+            font.pixelSize: Style.font.bodySmall
+            font.weight: Font.DemiBold
+            font.letterSpacing: 0.2
             elide: Text.ElideRight
-            renderType: Text.NativeRendering
+            renderType: Text.QtRendering
           }
 
           // The time and the hover close mark share one square and
@@ -519,8 +529,9 @@ Item {
               opacity: card.hovered ? 0 : 1
               visible: opacity > 0.01
               font.family: card.fontFamily
-              font.pixelSize: Style.font.caption
-              renderType: Text.NativeRendering
+              font.pixelSize: Style.font.bodySmall
+              font.features: { "tnum": 1 }
+              renderType: Text.QtRendering
               Behavior on opacity { NumberAnimation { duration: card.fade; easing.type: Easing.InOutQuad } }
             }
 
@@ -552,7 +563,7 @@ Item {
                 color: shut.hot ? card.textColor : card.secondaryColor
                 font.family: card.fontFamily
                 font.pixelSize: Style.font.body
-                renderType: Text.NativeRendering
+                renderType: Text.QtRendering
               }
 
               MouseArea {
@@ -582,13 +593,13 @@ Item {
             text: card.redacted ? I18n.t("notifications.redactedSummary") : String(card.row.summary || "")
             color: card.textColor
             font.family: card.fontFamily
-            font.pixelSize: Style.font.subtitle
+            font.pixelSize: Style.font.title
             font.weight: Font.DemiBold
             lineHeight: 1.2
             wrapMode: Text.Wrap
             maximumLineCount: card.bodyOpen ? 8 : 2
             elide: Text.ElideRight
-            renderType: Text.NativeRendering
+            renderType: Text.QtRendering
           }
 
           Row {
@@ -620,7 +631,8 @@ Item {
         FontMetrics {
           id: metrics
           font.family: card.fontFamily
-          font.pixelSize: Style.font.body
+          font.pixelSize: Style.font.subtitle
+          font.variableAxes: card.bodyAxes
         }
 
         // StyledText, not RichText: it covers the tags Markup lets through,
@@ -638,12 +650,13 @@ Item {
           color: card.bodyColor
           linkColor: card.lilac
           font.family: card.fontFamily
-          font.pixelSize: Style.font.body
+          font.pixelSize: Style.font.subtitle
+          font.variableAxes: card.bodyAxes
           lineHeight: 1.35
           wrapMode: Text.Wrap
           maximumLineCount: card.bodyLines
           elide: Text.ElideRight
-          renderType: Text.NativeRendering
+          renderType: Text.QtRendering
           // Second gate: Markup already drops anchors it will not vouch for.
           onLinkActivated: function(url) { card.linkOpened(); Security.openExternalUrl(url) }
         }

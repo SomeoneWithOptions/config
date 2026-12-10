@@ -75,7 +75,7 @@ Item {
       textFormat: Text.PlainText
       elide: tooLong ? Text.ElideRight : Text.ElideNone
       color: button.primary ? button.lilac
-                            : (button.hot ? button.textColor : Qt.rgba(0.906, 0.922, 0.945, 0.85))
+                            : (button.hot ? button.textColor : Qt.rgba(0.906, 0.922, 0.945, 0.94))
       // The copied tick is an icon-font glyph; labels are DM Sans like the card.
       font.family: button.taken ? Style.font.family : "DM Sans"
       font.pixelSize: Style.font.body

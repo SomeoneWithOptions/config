@@ -28,7 +28,7 @@ Item {
 
   // Pond Float tokens, matching Toast.qml and DeedButton.qml.
   readonly property color textColor: "#e7ebf1"
-  readonly property color secondaryColor: Qt.rgba(0.906, 0.922, 0.945, 0.60)
+  readonly property color secondaryColor: Qt.rgba(0.906, 0.922, 0.945, 0.85)
   readonly property color edgeColor: Qt.rgba(0.80, 0.84, 0.90, 0.09)
   readonly property color rose: "#e5a2b5"
   readonly property real hairline: 1
@@ -76,6 +76,7 @@ Item {
     anchors.fill: parent
     radius: root.radius
     shadowed: false
+    solidity: 0.58   // as Toast.qml's cardSolidity: text reads over any wallpaper
   }
 
   Rectangle {
@@ -132,7 +133,7 @@ Item {
           color: root.textColor
           font.family: Style.font.family
           font.pixelSize: Style.font.bodySmall
-          renderType: Text.NativeRendering
+          renderType: Text.QtRendering
         }
       }
 
@@ -142,10 +143,11 @@ Item {
         textFormat: Text.PlainText
         color: root.secondaryColor
         font.family: "DM Sans"
-        font.pixelSize: Style.font.caption
-        font.weight: Font.Medium
+        font.pixelSize: Style.font.bodySmall
+        font.weight: Font.DemiBold
+        font.letterSpacing: 0.2
         elide: Text.ElideRight
-        renderType: Text.NativeRendering
+        renderType: Text.QtRendering
       }
 
       // Hover close affordance matching Toast.qml. Space always reserved —
@@ -172,7 +174,7 @@ Item {
           color: closeMouse.containsMouse ? root.textColor : root.secondaryColor
           font.family: "DM Sans"
           font.pixelSize: Style.font.body
-          renderType: Text.NativeRendering
+          renderType: Text.QtRendering
         }
 
         MouseArea {
@@ -198,13 +200,13 @@ Item {
       textFormat: Text.PlainText
       color: root.textColor
       font.family: "DM Sans"
-      font.pixelSize: Style.font.subtitle
+      font.pixelSize: Style.font.title
       font.weight: Font.DemiBold
       wrapMode: Text.WordWrap
       elide: Text.ElideRight
       maximumLineCount: 2
       lineHeight: 1.2
-      renderType: Text.NativeRendering
+      renderType: Text.QtRendering
     }
 
     // Video preview: fixed 112px tall, aspect preserved without distortion
@@ -236,7 +238,7 @@ Item {
           color: Util.alpha(root.textColor, 0.15)
           font.family: Style.font.family
           font.pixelSize: Style.font.displayLarge
-          renderType: Text.NativeRendering
+          renderType: Text.QtRendering
         }
       }
 
@@ -273,7 +275,7 @@ Item {
           color: root.textColor
           font.family: Style.font.family
           font.pixelSize: Style.font.heading
-          renderType: Text.NativeRendering
+          renderType: Text.QtRendering
         }
       }
 
@@ -289,7 +291,7 @@ Item {
         font.weight: Font.Medium
         style: Text.Outline
         styleColor: Util.alpha("#0e1116", 0.85)
-        renderType: Text.NativeRendering
+        renderType: Text.QtRendering
       }
 
       MouseArea {
@@ -344,7 +346,7 @@ Item {
             color: root.accent
             font.family: Style.font.family
             font.pixelSize: Style.font.icon
-            renderType: Text.NativeRendering
+            renderType: Text.QtRendering
             Layout.alignment: Qt.AlignVCenter
           }
 
@@ -355,7 +357,7 @@ Item {
             font.family: "DM Sans"
             font.pixelSize: Style.font.body
             font.weight: Font.Medium
-            renderType: Text.NativeRendering
+            renderType: Text.QtRendering
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
             elide: Text.ElideRight
@@ -368,7 +370,7 @@ Item {
             font.family: "DM Sans"
             font.pixelSize: Style.font.subtitle
             font.weight: Font.DemiBold
-            renderType: Text.NativeRendering
+            renderType: Text.QtRendering
             Layout.alignment: Qt.AlignVCenter
           }
         }
@@ -413,7 +415,7 @@ Item {
             color: root.rose
             font.family: Style.font.family
             font.pixelSize: Style.font.icon
-            renderType: Text.NativeRendering
+            renderType: Text.QtRendering
             Layout.alignment: Qt.AlignVCenter
           }
 
@@ -424,7 +426,7 @@ Item {
             font.family: "DM Sans"
             font.pixelSize: Style.font.body
             font.weight: Font.Medium
-            renderType: Text.NativeRendering
+            renderType: Text.QtRendering
             Layout.alignment: Qt.AlignVCenter
           }
         }

@@ -13,11 +13,16 @@ Item {
 
   property real radius: 20
   property bool shadowed: true
+  // 0 keeps the frosted fill; 1 makes it opaque. Raised where text has to
+  // read over any wallpaper (notification cards).
+  property real solidity: 0
+
+  function solid(a) { return a + (1 - a) * Math.max(0, Math.min(1, solidity)) }
 
   // Pond Float tokens (see apps/t3code/themes/pond-float.json).
-  readonly property color sheen: Qt.rgba(0.157, 0.180, 0.227, 0.82)
-  readonly property color fill: Qt.rgba(0.106, 0.125, 0.157, 0.76)
-  readonly property color base: Qt.rgba(0.094, 0.110, 0.141, 0.78)
+  readonly property color sheen: Qt.rgba(0.157, 0.180, 0.227, solid(0.82))
+  readonly property color fill: Qt.rgba(0.106, 0.125, 0.157, solid(0.76))
+  readonly property color base: Qt.rgba(0.094, 0.110, 0.141, solid(0.78))
   readonly property color edge: Qt.rgba(0.80, 0.84, 0.90, 0.10)
   readonly property color highlight: Qt.rgba(0.91, 0.93, 0.98, 0.07)
 

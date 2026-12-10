@@ -1,10 +1,11 @@
-# Machine-level Quattro overrides. Merged over every active theme.
+# Machine-level Quattro overrides (Pond Float palette). Merged over every active theme.
 
 [bar]
+# Solid black strip when `omarchy bar background opaque` is active; clear bar uses adaptive text.
 background = "#000000"
 background-alpha = 1.0
-text = "#f2f0e8"
-active = "#a55555"
+text = "#e7ebf1"
+active = "#e5a2b5"
 scale-with-font = false
 size-horizontal = 42
 size-vertical = 42
@@ -48,71 +49,58 @@ border-alpha = 0.10
 border-width = 1
 
 [tooltip]
-background = "#000000"
-background-alpha = 1.0
-text = "#f2f0e8"
-border = "#35363a"
-border-alpha = 1.0
+background = "#1b2028"
+background-alpha = 0.94
+text = "#e7ebf1"
+border = "#ccd6e6"
+border-alpha = 0.12
 
 [notifications]
-background = "#1f1f1f"
-background-alpha = 1.0
-text = "#f4f4f4"
-border = "#35363a"
-border-alpha = 1.0
+background = "#1b2028"
+background-alpha = 0.82
+text = "#e7ebf1"
+border = "#ccd6e6"
+border-alpha = 0.10
 border-width = 1
-countdown = "#a55555"
-
-[launcher]
-background = "#000000"
-background-alpha = 1.0
-text = "#f4f4f4"
-border = "#35363a"
-border-alpha = 1.0
-scrim = "#000000"
-scrim-alpha = 0.5
-selected-background = "#f2f0e8"
-selected-background-alpha = 0.08
-selected-text = "#f4f4f4"
-selected-border = "#555555"
-selected-border-alpha = 1.0
+countdown = "#c4a7f7"
 
 [menu]
-background = "#000000"
-background-alpha = 1.0
-text = "#f4f4f4"
-border = "#35363a"
-border-alpha = 1.0
-scrim = "#000000"
-scrim-alpha = 0.5
-selected-background = "#f2f0e8"
-selected-background-alpha = 0.18
-selected-text = "#f4f4f4"
-selected-border = "#555555"
-selected-border-alpha = 1.0
+# Stock Clipboard and Emojis overlays + andres.menu uninstall dialog scrim.
+background = "#1b2028"
+background-alpha = 0.92
+text = "#e7ebf1"
+border = "#ccd6e6"
+border-alpha = 0.10
+scrim = "#0e1116"
+scrim-alpha = 0.45
+selected-background = "#3a4250"
+selected-background-alpha = 0.70
+selected-text = "#e7ebf1"
+selected-border = "#ccd6e6"
+selected-border-alpha = 0.10
 selected-border-width = 1
 
 [polkit]
-background = "#121212"
-background-alpha = 1.0
-text = "#f4f4f4"
-text-error = "#d78383"
-border = "#555555"
-border-error = "#d78383"
-border-alpha = 1.0
-scrim = "#000000"
-scrim-alpha = 0.5
-accent = "#f2f0e8"
+background = "#1b2028"
+background-alpha = 0.94
+text = "#e7ebf1"
+text-error = "#e5a2b5"
+border = "#ccd6e6"
+border-error = "#e5a2b5"
+border-alpha = 0.14
+scrim = "#0e1116"
+scrim-alpha = 0.45
+accent = "#c4a7f7"
 
 [lock]
-background = "#141418"
-background-alpha = 0.55
-text = "#f4f4f4"
-placeholder = "#858585"
-text-error = "#ff5a5a"
-border = "#ffffff"
-border-active = "#ffffff"
-border-error = "#ff5a5a"
+background = "#1b2028"
+background-alpha = 0.72
+text = "#e7ebf1"
+placeholder = "#6f7889"
+text-error = "#e5a2b5"
+border = "#ccd6e6"
+border-active = "#c4a7f7"
+border-error = "#e5a2b5"
 border-alpha = 0.24
-selection = "#555555"
-selection-alpha = 0.45
+selection = "#c4a7f7"
+selection-alpha = 0.35

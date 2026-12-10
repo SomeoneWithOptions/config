@@ -1,24 +1,21 @@
 // Rich Loom recording notification card. Pure presentational component.
-// Follows the system card's "macOS" logic: small header (glyph + UPPERCASE
-// app + hover close), title semibold, muted secondary text, DM Sans, inner
-// radius nested at outer-4. Media and the upload/delete actions sit under the
-// title where the system card puts its body.
+// Matches Toast.qml's Pond Float surface: frosted PondCard slate, DM Sans,
+// circular icon disc, circular hover-close button, and pill actions.
 
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import qs.Commons
-import qs.Commons as Commons
-import qs.Ui
+import ".."
 
-BorderSurface {
+Item {
   id: root
 
   property string summary: ""
   property string image: ""
-  property string recordingPath: ""
-  property color accent: Commons.Color.urgent
-  property int cornerRadius: 0
+  property color accent: "#c4a7f7"
+  property real cornerRadius: Style.space(20)
 
   readonly property bool hovered: hoverTracker.hovered
 
@@ -29,16 +26,14 @@ BorderSurface {
 
   readonly property string resolvedPreviewSource: imageSource(image)
 
-  // Same palette derivation as the system card so both stacks read as one
-  // surface: card lifted off the drawer, text at full / 62% opacity.
-  readonly property color textColor: Commons.Color.notifications.text
-  readonly property color secondaryColor: Qt.rgba(textColor.r, textColor.g, textColor.b, 0.62)
-  readonly property color cardBg: Qt.lighter(Commons.Color.notifications.background, 1.1)
-  readonly property color hairline: Qt.rgba(1, 1, 1, 0.09)
-  readonly property color inset: Qt.rgba(1, 1, 1, 0.05)
-  readonly property int innerRadius: Math.max(10, cornerRadius - 4)
-  readonly property int mediaRadius: Style.space(10)
-  readonly property color danger: "#e5484d"
+  // Pond Float tokens, matching Toast.qml and DeedButton.qml.
+  readonly property color textColor: "#e7ebf1"
+  readonly property color secondaryColor: Qt.rgba(0.906, 0.922, 0.945, 0.60)
+  readonly property color edgeColor: Qt.rgba(0.80, 0.84, 0.90, 0.09)
+  readonly property color rose: "#e5a2b5"
+  readonly property real hairline: 1
+  readonly property real radius: cornerRadius > 0 ? cornerRadius : Style.space(20)
+  readonly property real mediaRadius: Style.space(12)
   readonly property int actionSpacing: Style.space(8)
   // Delete sits beside Upload when both fit at natural width; else it wraps
   // onto its own row.
@@ -54,15 +49,42 @@ BorderSurface {
   }
 
   implicitWidth: Style.space(360)
-  implicitHeight: mainColumn.implicitHeight + borderTop + borderBottom
-  radius: innerRadius
-  color: cardBg
-  borderSpec: Border.flat(root.hairline, Math.max(1, Math.round(Style.space(1))))
-  clip: true
-  antialiasing: true
-  smooth: true
+  implicitHeight: mainColumn.implicitHeight + hairline * 2
 
   HoverHandler { id: hoverTracker }
+
+  // Same compact drop shadow as Toast.qml so stacked cards stay under the blur
+  // rule's ignore_alpha cut.
+  RectangularShadow {
+    anchors.fill: plate
+    offset: Qt.vector2d(0, Style.space(6))
+    radius: root.radius
+    blur: Style.space(20)
+    spread: -Style.space(4)
+    color: Qt.rgba(0.012, 0.016, 0.024, 0.38)
+  }
+  RectangularShadow {
+    anchors.fill: plate
+    offset: Qt.vector2d(0, 1.5)
+    radius: root.radius
+    blur: 3
+    color: Qt.rgba(0.012, 0.016, 0.024, 0.40)
+  }
+
+  PondCard {
+    id: plate
+    anchors.fill: parent
+    radius: root.radius
+    shadowed: false
+  }
+
+  Rectangle {
+    anchors.fill: plate
+    anchors.margins: root.hairline
+    radius: root.radius - root.hairline
+    visible: root.hovered
+    color: Qt.rgba(1, 1, 1, 0.035)
+  }
 
   // Root background right-click dismiss
   MouseArea {
@@ -80,55 +102,68 @@ BorderSurface {
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.topMargin: root.borderTop
-    anchors.leftMargin: root.borderLeft
-    anchors.rightMargin: root.borderRight
+    anchors.topMargin: root.hairline
+    anchors.leftMargin: root.hairline
+    anchors.rightMargin: root.hairline
     spacing: 0
 
-    // Header: glyph + LOOM + hover close, on the system card's grid.
+    // Header: frosted icon disc + app name + circular hover close.
     RowLayout {
       id: headerRow
       Layout.fillWidth: true
-      Layout.leftMargin: Style.space(16)
+      Layout.leftMargin: Style.space(14)
       Layout.rightMargin: Style.space(14)
-      Layout.topMargin: Style.space(11)
-      spacing: Style.space(6)
+      Layout.topMargin: Style.space(12)
+      spacing: Style.space(8)
 
-      Item {
-        Layout.preferredWidth: Style.space(18)
-        Layout.preferredHeight: Style.space(18)
+      Rectangle {
+        Layout.preferredWidth: Style.space(24)
+        Layout.preferredHeight: Style.space(24)
+        radius: width / 2
+        antialiasing: true
+        color: Qt.rgba(1, 1, 1, 0.07)
+        border.width: root.hairline
+        border.color: root.edgeColor
 
         Text {
           anchors.centerIn: parent
           text: "󰕧"
           textFormat: Text.PlainText
-          color: root.secondaryColor
+          color: root.textColor
           font.family: Style.font.family
-          font.pixelSize: Style.font.body
+          font.pixelSize: Style.font.bodySmall
           renderType: Text.NativeRendering
         }
       }
 
       Text {
         Layout.fillWidth: true
-        text: "LOOM"
+        text: "Loom"
         textFormat: Text.PlainText
         color: root.secondaryColor
         font.family: "DM Sans"
         font.pixelSize: Style.font.caption
         font.weight: Font.Medium
-        font.letterSpacing: 0.8
         elide: Text.ElideRight
         renderType: Text.NativeRendering
       }
 
-      // Hover close affordance. Space always reserved — opacity only,
-      // so hover never shifts layout.
+      // Hover close affordance matching Toast.qml. Space always reserved —
+      // opacity only, so hover never shifts layout.
       Item {
         id: closeButton
         Layout.preferredWidth: Style.space(20)
         Layout.preferredHeight: Style.space(20)
         opacity: root.hovered ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Style.duration(150); easing.type: Easing.InOutQuad } }
+
+        Rectangle {
+          anchors.fill: parent
+          radius: width / 2
+          antialiasing: true
+          color: closeMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.07)
+          Behavior on color { ColorAnimation { duration: Style.duration(120) } }
+        }
 
         Text {
           anchors.centerIn: parent
@@ -136,7 +171,7 @@ BorderSurface {
           textFormat: Text.PlainText
           color: closeMouse.containsMouse ? root.textColor : root.secondaryColor
           font.family: "DM Sans"
-          font.pixelSize: Style.font.subtitle
+          font.pixelSize: Style.font.body
           renderType: Text.NativeRendering
         }
 
@@ -156,9 +191,9 @@ BorderSurface {
     Text {
       id: title
       Layout.fillWidth: true
-      Layout.leftMargin: Style.space(16)
-      Layout.rightMargin: Style.space(16)
-      Layout.topMargin: Style.space(5)
+      Layout.leftMargin: Style.space(14)
+      Layout.rightMargin: Style.space(14)
+      Layout.topMargin: Style.space(6)
       text: root.summary.length > 0 ? root.summary : "Screen recording saved"
       textFormat: Text.PlainText
       color: root.textColor
@@ -176,18 +211,20 @@ BorderSurface {
     Rectangle {
       id: preview
       Layout.fillWidth: true
-      Layout.leftMargin: Style.space(16)
-      Layout.rightMargin: Style.space(16)
-      Layout.topMargin: Style.space(9)
+      Layout.leftMargin: Style.space(14)
+      Layout.rightMargin: Style.space(14)
+      Layout.topMargin: Style.space(10)
       Layout.preferredHeight: Style.space(112)
-      color: root.inset
+      color: "#151a21"
       radius: root.mediaRadius
+      border.width: root.hairline
+      border.color: root.edgeColor
       clip: true
 
       // Intentional placeholder when image is missing or failed to load
       Rectangle {
         anchors.fill: parent
-        color: Qt.darker(Commons.Color.notifications.background, 1.15)
+        color: "#151a21"
         radius: parent.radius
         visible: !root.resolvedPreviewSource || previewImage.status !== Image.Ready
 
@@ -223,36 +260,35 @@ BorderSurface {
         height: width
         radius: width / 2
         anchors.centerIn: parent
-        color: Util.alpha("#000000", previewMouse.containsMouse ? 0.72 : 0.58)
-        border.width: Math.max(1, Style.space(1))
-        border.color: Util.alpha("#ffffff", previewMouse.containsMouse ? 0.35 : 0.15)
+        color: Util.alpha("#0e1116", previewMouse.containsMouse ? 0.78 : 0.62)
+        border.width: root.hairline
+        border.color: Util.alpha("#e7ebf1", previewMouse.containsMouse ? 0.35 : 0.16)
+        Behavior on color { ColorAnimation { duration: Style.duration(120) } }
 
         Text {
           anchors.centerIn: parent
           anchors.horizontalCenterOffset: Style.space(2)
           text: "󰐊"
           textFormat: Text.PlainText
-          color: "white"
+          color: root.textColor
           font.family: Style.font.family
           font.pixelSize: Style.font.heading
           renderType: Text.NativeRendering
         }
       }
 
-      // "Play local video" badge — the system card's muted body text, over media.
       Text {
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         anchors.margins: Style.space(9)
         text: "Play local video"
         textFormat: Text.PlainText
-        color: "white"
+        color: root.textColor
         font.family: "DM Sans"
         font.pixelSize: Style.font.caption
         font.weight: Font.Medium
-        font.letterSpacing: 0.8
         style: Text.Outline
-        styleColor: Util.alpha("#000000", 0.8)
+        styleColor: Util.alpha("#0e1116", 0.85)
         renderType: Text.NativeRendering
       }
 
@@ -275,30 +311,32 @@ BorderSurface {
     GridLayout {
       id: actions
       Layout.fillWidth: true
-      Layout.leftMargin: Style.space(16)
-      Layout.rightMargin: Style.space(16)
-      Layout.topMargin: Style.space(9)
-      Layout.bottomMargin: Style.space(13)
+      Layout.leftMargin: Style.space(14)
+      Layout.rightMargin: Style.space(14)
+      Layout.topMargin: Style.space(10)
+      Layout.bottomMargin: Style.space(14)
       columns: root.actionsInline ? 2 : 1
       columnSpacing: root.actionsInline ? root.actionSpacing : 0
       rowSpacing: root.actionSpacing
 
-      // Compact Upload to Loom button
+      // Primary Upload to Loom pill, matching DeedButton's tinted pill look.
       Rectangle {
         id: uploadAction
         Layout.fillWidth: true
-        Layout.preferredHeight: Style.space(38)
-        color: uploadMouse.containsMouse ? Util.alpha(root.accent, 0.18) : root.inset
-        radius: root.mediaRadius
-        border.width: Math.max(1, Math.round(Style.space(1)))
-        border.color: uploadMouse.containsMouse ? root.accent : root.hairline
+        Layout.preferredHeight: Style.space(34)
+        color: Util.alpha(root.accent, uploadMouse.containsMouse ? 0.26 : 0.16)
+        radius: height / 2
+        antialiasing: true
+        border.width: root.hairline
+        border.color: Util.alpha(root.accent, uploadMouse.containsMouse ? 0.36 : 0.22)
+        Behavior on color { ColorAnimation { duration: Style.duration(120) } }
 
         RowLayout {
           id: uploadRow
           anchors.fill: parent
           anchors.leftMargin: Style.space(12)
           anchors.rightMargin: Style.space(12)
-          spacing: Style.space(10)
+          spacing: Style.space(8)
 
           Text {
             text: "󰕒"
@@ -315,8 +353,8 @@ BorderSurface {
             textFormat: Text.PlainText
             color: root.textColor
             font.family: "DM Sans"
-            font.pixelSize: Style.font.subtitle
-            font.weight: Font.DemiBold
+            font.pixelSize: Style.font.body
+            font.weight: Font.Medium
             renderType: Text.NativeRendering
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
@@ -328,7 +366,7 @@ BorderSurface {
             textFormat: Text.PlainText
             color: root.accent
             font.family: "DM Sans"
-            font.pixelSize: Style.font.heading
+            font.pixelSize: Style.font.subtitle
             font.weight: Font.DemiBold
             renderType: Text.NativeRendering
             Layout.alignment: Qt.AlignVCenter
@@ -351,26 +389,28 @@ BorderSurface {
         }
       }
 
-      // Delete recording button. Deletes on click, no confirmation.
+      // Delete recording pill. Deletes on click, no confirmation.
       Rectangle {
         id: deleteAction
         Layout.fillWidth: !root.actionsInline
-        Layout.preferredWidth: deleteRow.implicitWidth + 2 * Style.space(12)
-        Layout.preferredHeight: Style.space(38)
-        color: deleteMouse.containsMouse ? Util.alpha(root.danger, 0.18) : root.inset
-        radius: root.mediaRadius
-        border.width: Math.max(1, Math.round(Style.space(1)))
-        border.color: root.danger
+        Layout.preferredWidth: deleteRow.implicitWidth + 2 * Style.space(14)
+        Layout.preferredHeight: Style.space(34)
+        color: Util.alpha(root.rose, deleteMouse.containsMouse ? 0.24 : 0.12)
+        radius: height / 2
+        antialiasing: true
+        border.width: root.hairline
+        border.color: Util.alpha(root.rose, deleteMouse.containsMouse ? 0.36 : 0.22)
+        Behavior on color { ColorAnimation { duration: Style.duration(120) } }
 
         RowLayout {
           id: deleteRow
           anchors.centerIn: parent
-          spacing: Style.space(8)
+          spacing: Style.space(6)
 
           Text {
             text: "󰆴"
             textFormat: Text.PlainText
-            color: root.danger
+            color: root.rose
             font.family: Style.font.family
             font.pixelSize: Style.font.icon
             renderType: Text.NativeRendering
@@ -380,10 +420,10 @@ BorderSurface {
           Text {
             text: "Delete"
             textFormat: Text.PlainText
-            color: root.danger
+            color: root.rose
             font.family: "DM Sans"
-            font.pixelSize: Style.font.subtitle
-            font.weight: Font.DemiBold
+            font.pixelSize: Style.font.body
+            font.weight: Font.Medium
             renderType: Text.NativeRendering
             Layout.alignment: Qt.AlignVCenter
           }

@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Window
-import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 

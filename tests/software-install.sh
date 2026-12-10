@@ -16,7 +16,18 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
 soft_new_env() {
   SOFT=$(mktemp -d)
-  mkdir -p "$SOFT/bin" "$SOFT/home" "$SOFT/report/actions" "$SOFT/report/stages"
+  mkdir -p "$SOFT/bin" "$SOFT/sysbin" "$SOFT/prefix/bin" "$SOFT/home" "$SOFT/report/actions" "$SOFT/report/stages"
+  printf '#!/bin/sh\nexit 0\n' >"$SOFT/prefix/bin/node"
+  chmod +x "$SOFT/prefix/bin/node"
+  # Isolate PATH from host-installed CLIs in /usr/bin (e.g. gh, opencode, rtk)
+  # by exposing only core system utilities in sysbin.
+  local util path
+  for util in awk base64 basename bash cat chmod cmp cp cut date dirname env \
+    false grep gzip head install jq ln ls mkdir mktemp mv openssl printf \
+    readlink rm sed sh sort stat tail tar touch tr true wc; do
+    path=$(command -v "$util" 2>/dev/null || true)
+    [[ -n $path ]] && ln -s "$path" "$SOFT/sysbin/$util"
+  done
   : >"$SOFT/calls"
   : >"$SOFT/report/warnings"
   : >"$SOFT/software-events"
@@ -159,7 +170,7 @@ SH
 
 soft_run() {
   status=0
-  env CONFIG_ZEN_MEDIA=0 HOME="$SOFT/home" PATH="$SOFT/bin:/usr/bin:/bin" MOCK_CALLS="$SOFT/calls" \
+  env CONFIG_ZEN_MEDIA=0 HOME="$SOFT/home" PATH="$SOFT/bin:$SOFT/sysbin" MOCK_CALLS="$SOFT/calls" \
     SOFT_STATE_DIR="$SOFT" BOOTSTRAP_REPORT_DIR="$SOFT/report" BOOTSTRAP_STAGE=software \
     BOOTSTRAP_SOFTWARE_PROGRESS_FILE="$SOFT/software-events" \
     bash "$ROOT/1 SoftwareInstall.sh" >"$SOFT/output" 2>&1 || status=$?

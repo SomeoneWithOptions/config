@@ -2,8 +2,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.Commons
-import qs.Commons as Commons
 import qs.Ui
+import qs.Commons as Commons
 
 // Layer-shell popup attached to a bar widget icon, designed for
 // click-driven AND keyboard-driven panels (e.g. SUPER+CTRL+W summon).
@@ -67,7 +67,6 @@ PanelWindow {
     interval: 60
     onTriggered: root.heightLive = root.open
   }
-  property var borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Math.max(1, Style.space(2)))
   property bool centerOnBar: false
   property bool open: false
   property int gap: attached ? -1 : (bar && bar.transparent === true ? 0 : frameInset)  // -1 overlaps the strip; 0 under a clear bar matches the window gap there (andres.desktop-frame clearBarGap)
@@ -87,13 +86,28 @@ PanelWindow {
 
   Behavior on reveal {
     NumberAnimation {
-      duration: root.reduceMotion ? 0 : (root.open ? 280 : 160)
+      duration: root.reduceMotion ? 0 : (root.open ? 280 : 180)
       easing.type: root.open ? Easing.OutCubic : Easing.OutExpo
     }
   }
   property bool popoutSwitching: false
   property bool popoutSwitchClosing: false
   property bool focusPrimed: false
+
+  // A panel waiting on something that may open a window of its own, such as
+  // a password manager asking to approve a key: the panel stays on show but
+  // steps aside, so that window can take the keyboard and the pointer. Only
+  // the card takes clicks, a click elsewhere doesn't close the panel, and
+  // the keyboard comes back to the panel when it stops waiting.
+  property bool yielding: false
+  onYieldingChanged: {
+    if (yielding || !open) return
+    focusPrimed = false
+    beginFocusPrime()
+    if (focusTarget) Qt.callLater(function() {
+      if (root.open && !root.yielding && root.focusTarget) root.focusTarget.forceActiveFocus()
+    })
+  }
 
   // Item that should take keyboard focus once the panel maps. Typically a
   // PanelKeyCatcher inside the panel content. Layer-shell grants focus to the
@@ -172,7 +186,7 @@ PanelWindow {
   // focus when the previously focused application has constrained the pointer.
   // The brief prime covers both cases; OnDemand then releases compositor-wide
   // pointer hit-testing so clicks can reach the dismissal windows below.
-  WlrLayershell.keyboardFocus: open
+  WlrLayershell.keyboardFocus: open && !yielding
     ? (focusPrimed ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive)
     : WlrKeyboardFocus.None
 
@@ -196,8 +210,10 @@ PanelWindow {
   // Clickable region is the whole screen. Clicks in the bar strip are
   // forwarded to registered bar buttons so switching between panel icons
   // works in one click even when the overlay surface is above the bar.
+  // Yielding, only the card is: the rest reaches the windows beneath.
   readonly property real _barStripSize: bar ? barThickness + Math.min(gap, 0) : 0
   mask: Region {
+    item: root.yielding ? card : null
     width: root.screenW
     height: root.screenH
   }
@@ -218,7 +234,7 @@ PanelWindow {
   // from vertical centering of the widget row), which is why `cardOrigin`
   // below uses `barThickness` for the perpendicular axis instead of this y.
   readonly property point anchorScreenPos: {
-    anchorWatcher.transform  // reactive dependency
+    const _ = anchorWatcher.transform  // reactive dependency
     if (!anchorItem || !anchorWindow) return Qt.point(0, 0)
     return anchorItem.mapToItem(anchorWindow.contentItem, 0, 0)
   }
@@ -234,7 +250,7 @@ PanelWindow {
       ? barThickness + gap + (attached ? frameInset + Style.cornerRadius : margin)
       : margin * 2))
     : 0
-  readonly property real verticalContentInset: padding * 2 + Border.top(borderSpec) + Border.bottom(borderSpec)
+  readonly property real verticalContentInset: padding * 2
 
   function fittedContentWidth(width, cap) {
     var desired = Math.max(1, Number(width) || 1)
@@ -261,9 +277,9 @@ PanelWindow {
   // directly — not the anchor item's y/x — because mapToItem(barContent)
   // returns coordinates in the bar's content space, which can be offset
   // from the strip's screen-anchored corner by internal layout (centering
-  // wrappers, padding). The bar window spans its whole screen, so its
-  // dimensions say nothing about the strip; the painted strip hugs the
-  // bar's anchored screen edge at the bar's thickness for this screen
+  // wrappers, padding). The bar window's size trails the strip while it
+  // settles into a new edge or thickness; the strip itself hugs the bar's
+  // anchored screen edge at the bar's thickness for this screen
   // (notch floor included), so `barThickness` gives the strip's inner edge
   // regardless of how the bar's internal widgets are positioned. For the
   // parallel axis (along the bar) the anchor item's reported position is
@@ -301,17 +317,6 @@ PanelWindow {
     x = Math.max(margin, Math.min(x, screenW - contentWidth - rightMargin))
     y = Math.max(margin, Math.min(y, screenH - drawnHeight - margin))
     return Qt.point(Math.round(x), Math.round(y))
-  }
-
-  // Where the card grows from, in its own coordinates: the point on its
-  // bar-facing edge nearest the icon it hangs from.
-  readonly property point growOrigin: {
-    var x = Math.max(0, Math.min(anchorScreenPos.x + anchorW / 2 - cardOrigin.x, contentWidth))
-    var y = Math.max(0, Math.min(anchorScreenPos.y + anchorH / 2 - cardOrigin.y, drawnHeight))
-    if (barPos === "bottom") return Qt.point(x, drawnHeight)
-    if (barPos === "left") return Qt.point(0, y)
-    if (barPos === "right") return Qt.point(contentWidth, y)
-    return Qt.point(x, 0)
   }
 
 
@@ -391,12 +396,6 @@ PanelWindow {
     bar.notePopoutCard({ screen: screen.name, x: cardTarget.x, y: cardTarget.y,
                          width: cardTarget.width, height: cardTarget.height })
   }
-
-  // Already true as `open` flips, before onOpenChanged marks the switch, so
-  // the card never starts growing in on top of the morph. Only a takeover in
-  // the same section morphs; across sections the card grows in as usual.
-  readonly property bool takingOver: !!bar && !!bar.activePopout && bar.activePopout !== coordinatorKey
-    && typeof bar.popoutCardFor === "function" && !!bar.popoutCardFor(coordinatorKey)
 
   property rect morphFrom: Qt.rect(0, 0, 0, 0)
   property real morph: 1
@@ -515,7 +514,7 @@ PanelWindow {
   // Keyboard focus is None: these must catch the pointer without taking focus
   // from the panel when the cursor merely crosses onto their output.
   Variants {
-    model: root.open ? Quickshell.screens : []
+    model: root.open && !root.yielding ? Quickshell.screens : []
 
     delegate: Component {
       PanelWindow {
@@ -563,11 +562,11 @@ PanelWindow {
   FrameJoin {
     parent: revealClip
     visible: root.attached
-    x: card.x - width + 2  // 2px overlap — 1px left visible hairline on fractional scale
+    x: card.x - width + 2
     y: 0
     opacity: card.opacity
     cornerRadius: Style.cornerRadius
-    frameColor: Commons.Color.popups.background
+    frameColor: Commons.Color.bar.background
   }
 
   FrameJoin {
@@ -578,7 +577,7 @@ PanelWindow {
     y: 0
     opacity: card.opacity
     cornerRadius: Style.cornerRadius
-    frameColor: Commons.Color.popups.background
+    frameColor: Commons.Color.bar.background
     transform: Scale { origin.x: topRightFrameJoin.width / 2; xScale: -1 }
   }
 
@@ -591,7 +590,7 @@ PanelWindow {
     y: 0
     width: root.frameInset + 2
     height: card.height
-    color: Commons.Color.popups.background
+    color: Commons.Color.bar.background
     opacity: card.opacity
   }
 
@@ -602,7 +601,7 @@ PanelWindow {
     y: card.height - 2
     opacity: card.opacity
     cornerRadius: Style.cornerRadius
-    frameColor: Commons.Color.popups.background
+    frameColor: Commons.Color.bar.background
   }
 
   // Frosted Pond surface under a floating card; the card only clips content.
@@ -628,7 +627,7 @@ PanelWindow {
     // While it morphs or grows, the content keeps its own size and the card
     // crops it.
     clip: root.morph < 1 || root.drawnHeight < root.contentHeight - 0.5
-    color: root.attached ? Commons.Color.popups.background : "transparent"
+    color: root.attached ? Commons.Color.bar.background : "transparent"
     borderSpec: Border.none()
     padding: root.padding
     radius: root.attached ? Style.cornerRadius : root.pondRadius
@@ -636,7 +635,6 @@ PanelWindow {
     topRightRadius: root.attached ? 0 : root.pondRadius
     bottomRightRadius: root.attachedRight ? 0 : (root.attached ? Style.cornerRadius : root.pondRadius)
     opacity: 1
-    antialiasing: true
 
     // Swallow clicks on the card so they don't bubble to the dismissal
     // MouseArea behind us.

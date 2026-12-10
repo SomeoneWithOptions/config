@@ -4,7 +4,6 @@
 
 import QtQuick
 import qs.Commons
-import qs.Commons as Commons
 
 Item {
   id: button

@@ -7,7 +7,6 @@ import QtQuick.Shapes
 import Quickshell
 import qs.Commons
 import qs.Commons as Commons
-import qs.Ui
 
 import "Security.js" as Security
 import "Delivery.js" as Delivery
@@ -90,7 +89,6 @@ Item {
   readonly property string fontFamily: "DM Sans"
   readonly property bool hasBody: String(row.body || "").length > 0
   readonly property bool redacted: Store.redacted(row)
-  readonly property bool glyphLed: Delivery.summaryStartsWithGlyph(row.summary)
   readonly property real radius: Style.space(20)
   readonly property real hairline: 1
   readonly property real contentPaddingX: Style.space(14)
@@ -138,9 +136,6 @@ Item {
     for (var i = 0; i < all.length; i++) if (all[i]) out.push(all[i])
     return out
   }
-
-  // Buttons an Omarchy sender asked for (--action), as commands the shell runs.
-  readonly property var execActions: Security.parseExecActions(row.execActions) || []
 
   // Every button, in Delivery.deeds' order, with the code labels translated.
   readonly property var allDeeds: {
@@ -343,14 +338,13 @@ Item {
     }
   }
 
-  // Hover lifts the card a shade; the keyboard's card takes the theme's hover
-  // fill, buttons and all.
+  // Hover lifts the card a shade; the keyboard's card takes Pond's lilac tint.
   Rectangle {
     anchors.fill: plate
     anchors.margins: card.hairline
     radius: card.radius - card.hairline
     visible: !card.recordingData && (card.selected || card.hovered)
-    color: card.selected ? Style.hoverFillFor(card.textColor, Commons.Color.accent)
+    color: card.selected ? Style.hoverFillFor(card.textColor, card.lilac)
                          : Qt.rgba(1, 1, 1, 0.035)
   }
 
@@ -808,8 +802,7 @@ Item {
     width: card.cardWidth
     summary: String(card.row.summary || "")
     image: String(card.row.image || "")
-    recordingPath: card.recordingData ? card.recordingData.videoPath : ""
-    accent: card.recordingData ? card.recordingData.accent : Commons.Color.urgent
+    accent: card.recordingData ? card.recordingData.accent : card.lilac
     cornerRadius: card.radius
     onPlayRequested: card.recordingAction("play")
     onUploadRequested: card.recordingAction("upload")

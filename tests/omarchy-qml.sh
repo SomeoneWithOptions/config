@@ -17,7 +17,10 @@ ShellRoot {
     interval: 1
     running: true
     onTriggered: {
-      var files = ["andres.menu/Menu.qml", "andres.notifications/Service.qml",
+      var files = ["andres.desktop-frame/FrameService.qml", "andres.pill/Pill.qml",
+                   "andres.menu/Menu.qml", "andres.notifications/Service.qml",
+                   "andres.notifications/Toast.qml",
+                   "andres.notifications/components/RecordingNotificationCard.qml",
                    "andres.idle/Service.qml", "andres.tray/Tray.qml",
                    "andres.workspaces/Workspaces.qml"]
       for (var i = 0; i < files.length; i++) {

@@ -170,7 +170,7 @@ Item {
     }
 
     component Fillet: FrameJoin {
-        width: root.cornerRadius
-        height: root.cornerRadius
+        cornerRadius: root.cornerRadius
+        frameColor: root.frameColor
     }
 }

@@ -1,46 +1,8 @@
 # Framed Omarchy panels are generated from the stock panels, so they are
 # compared/regenerated rather than copied; also owns the shell restart that
-# the regeneration requires. The framed notifications clone is copied here so
-# Loom can reapply its rich-card overlay after rsync --delete.
-#
-# The repo clone already vendors the overlay (card + patched core files) with
-# local edits on top, so the Loom helper would classify it `unknown` and
-# refuse. Only hand the clone to Loom when the repo ships a plain baseline.
-
-repo_vendors_loom_card() {
-    [[ -f $SCRIPT_DIR/system/omarchy/plugins/andres.notifications/components/RecordingNotificationCard.qml ]]
-}
-
-loom_notifications_overlay() {
-    local helper="" loom_bin="" source_root=""
-    if command -v loom >/dev/null 2>&1; then
-        loom_bin=$(command -v loom)
-        helper=$(dirname "$(dirname "$(readlink -f "$loom_bin")")")/libexec/loom-notifications-overlay
-        [[ -x $helper ]] && { printf '%s\n' "$helper"; return 0; }
-    fi
-    if [[ -f ${XDG_STATE_HOME:-$HOME/.local/state}/loom-omarchy-linux/install.json ]]; then
-        source_root=$(jq -r '.sourceRoot // empty' \
-          "${XDG_STATE_HOME:-$HOME/.local/state}/loom-omarchy-linux/install.json" 2>/dev/null || true)
-        if [[ -n $source_root && -x $source_root/libexec/loom-notifications-overlay ]]; then
-            printf '%s\n' "$source_root/libexec/loom-notifications-overlay"
-            return 0
-        fi
-    fi
-    helper=$HOME/.local/share/loom-omarchy-linux/libexec/loom-notifications-overlay
-    [[ -x $helper ]] || return 1
-    printf '%s\n' "$helper"
-}
-
-expected_notifications_tree() {
-    local dest=$1 helper=""
-    mkdir -p "$dest"
-    cp -a "$SCRIPT_DIR/system/omarchy/plugins/andres.notifications/." "$dest/"
-    repo_vendors_loom_card && return 0
-    helper=$(loom_notifications_overlay) || return 0
-    # Hash mismatch leaves dest as the config baseline so --check reports drift
-    # instead of aborting the whole replay.
-    "$helper" apply --target "$dest" --no-restart --no-validate >/dev/null 2>&1 || true
-}
+# the regeneration requires. The notifications clone is synced here (with the
+# Loom recording card vendored directly in the repo) so changes trigger a full
+# shell restart rather than a bar-only plugin rescan.
 
 if [[ "$OS_NAME" == "Linux" ]]; then
     # Keep upstream translations/metadata, replacing only the browser command.
@@ -82,12 +44,9 @@ PY
         fi
         rm -rf "$framed_panels_tmp"
 
-        notifications_expected="$(mktemp -d)"
-        expected_notifications_tree "$notifications_expected"
-        if [[ ! -d $notifications_live ]] || ! diff -qr "$notifications_expected" "$notifications_live" >/dev/null 2>&1; then
-            report_drift "$notifications_live" "$notifications_expected"
+        if [[ ! -d $notifications_live ]] || ! diff -qr "$notifications_src" "$notifications_live" >/dev/null 2>&1; then
+            report_drift "$notifications_live" "$notifications_src"
         fi
-        rm -rf "$notifications_expected"
     else
         if ! framed_panels_changed=$(python "$SCRIPT_DIR/system/omarchy/install-framed-panels.py"); then
             report_warning 'Framed panel generation FAILED (upstream panel source changed).'
@@ -97,31 +56,9 @@ PY
             framed_panels_changed=""
         fi
 
-        notifications_expected="$(mktemp -d)"
-        expected_notifications_tree "$notifications_expected"
-        if [[ -d $notifications_live ]] && diff -qr "$notifications_expected" "$notifications_live" >/dev/null 2>&1; then
-            rm -rf "$notifications_expected"
-        else
-            rm -rf "$notifications_expected"
+        if [[ ! -d $notifications_live ]] || ! diff -qr "$notifications_src" "$notifications_live" >/dev/null 2>&1; then
             copy_dir_required "$notifications_src" "$notifications_live"
-            overlay_helper=""
-            if ! repo_vendors_loom_card && overlay_helper=$(loom_notifications_overlay); then
-                overlay_status=0
-                overlay_result=
-                overlay_result=$("$overlay_helper" apply --target "$notifications_live" --no-restart) || overlay_status=$?
-                if (( overlay_status == 0 )); then
-                    if [[ $overlay_result == updated ]]; then
-                        notifications_changed=1
-                        printf 'Applied Loom recording-card overlay to %s\n' "$notifications_live"
-                    fi
-                elif (( overlay_status == 2 )); then
-                    report_warning 'Notification clone is not the known framed baseline; Loom rich cards skipped.'
-                else
-                    report_warning 'Loom notification overlay helper failed; rich cards skipped.'
-                fi
-            else
-                notifications_changed=1
-            fi
+            notifications_changed=1
         fi
     fi
     if (( ! CHECK )); then

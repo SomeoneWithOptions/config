@@ -39,7 +39,7 @@ if [[ -f /usr/share/omarchy/shell/Ui/KeyboardPanel.qml ]]; then
   for panel in audio bluetooth clock monitor network power tailscale; do
     python -m json.tool "$framed_panels_tmp/plugins/andres.$panel/manifest.json" >/dev/null
     grep -q '  FramePanel {' "$framed_panels_tmp/plugins/andres.$panel/Panel.qml"
-    grep -q 'property int gap: -1' "$framed_panels_tmp/plugins/andres.$panel/FramePanel.qml"
+    grep -q 'property int gap: attached ? -1' "$framed_panels_tmp/plugins/andres.$panel/FramePanel.qml"
     grep -q 'bottomRightRadius: root.attachedRight ? 0' "$framed_panels_tmp/plugins/andres.$panel/FramePanel.qml"
     grep -A4 'id: card' "$framed_panels_tmp/plugins/andres.$panel/FramePanel.qml" | grep -q 'y: 0'
     grep -q 'id: revealClip' "$framed_panels_tmp/plugins/andres.$panel/FramePanel.qml"
@@ -47,6 +47,9 @@ if [[ -f /usr/share/omarchy/shell/Ui/KeyboardPanel.qml ]]; then
     grep -q 'duration: root.reduceMotion ? 0' "$framed_panels_tmp/plugins/andres.$panel/FramePanel.qml"
     grep -q 'easing.type: root.open ? Easing.OutCubic : Easing.OutExpo' "$framed_panels_tmp/plugins/andres.$panel/FramePanel.qml"
   done
+  # Hand-shipped tray FramePanel must stay byte-identical to generated ones.
+  cmp -s "$framed_panels_tmp/plugins/andres.audio/FramePanel.qml" \
+    "$ROOT/system/omarchy/plugins/andres.tray/FramePanel.qml"
   # Clock belongs against right frame like neighboring status panels, not centered.
   grep -q 'centerOnBar: false' "$framed_panels_tmp/plugins/andres.clock/Panel.qml"
   ! grep -q 'centerOnBar: true' "$framed_panels_tmp/plugins/andres.clock/Panel.qml"
@@ -60,8 +63,15 @@ fi
 # per-plugin risk left is a plugin that is shipped but never enabled in shell.json.
 grep -q 'omarchy/plugins/andres\.\*' "$ROOT/scripts/apply/dotfiles.sh"
 grep -q 'andres.notifications ]] && continue' "$ROOT/scripts/apply/dotfiles.sh"
-grep -q 'loom-notifications-overlay' "$ROOT/scripts/apply/generated.sh"
-grep -q 'expected_notifications_tree' "$ROOT/scripts/apply/generated.sh"
+grep -q 'andres.notifications' "$ROOT/scripts/apply/generated.sh"
+grep -q 'notifications_changed=1' "$ROOT/scripts/apply/generated.sh"
+# Shared helper QML files duplicated across plugins must stay byte-identical.
+cmp -s "$ROOT/system/omarchy/plugins/andres.menu/PondCard.qml" "$ROOT/system/omarchy/plugins/andres.notifications/PondCard.qml"
+cmp -s "$ROOT/system/omarchy/plugins/andres.menu/PondCard.qml" "$ROOT/system/omarchy/plugins/andres.tray/PondCard.qml"
+cmp -s "$ROOT/system/omarchy/plugins/andres.desktop-frame/FrameJoin.qml" "$ROOT/system/omarchy/plugins/andres.notifications/FrameJoin.qml"
+cmp -s "$ROOT/system/omarchy/plugins/andres.desktop-frame/FrameJoin.qml" "$ROOT/system/omarchy/plugins/andres.tray/FrameJoin.qml"
+cmp -s "$ROOT/system/omarchy/plugins/andres.pill/Pond.qml" "$ROOT/system/omarchy/plugins/andres.workspaces/Pond.qml"
+cmp -s "$ROOT/system/omarchy/plugins/andres.pill/PondSurface.qml" "$ROOT/system/omarchy/plugins/andres.workspaces/PondSurface.qml"
 for plugin in "$ROOT"/system/omarchy/plugins/andres.*; do
   python -m json.tool "$plugin/manifest.json" >/dev/null
   grep -q "\"id\": \"$(basename "$plugin")\"" "$ROOT/system/omarchy/shell.json"
@@ -77,7 +87,7 @@ test -f "$tray_plugin/FramePanel.qml"
 test -f "$tray_plugin/FrameJoin.qml"
 test "$(grep -c '^  FramePanel {' "$tray_plugin/Tray.qml")" -eq 2
 ! grep -q '^  PopupCard {' "$tray_plugin/Tray.qml"
-grep -q 'property int gap: -1' "$tray_plugin/FramePanel.qml"
+grep -q 'property int gap: attached ? -1' "$tray_plugin/FramePanel.qml"
 grep -q 'id: openRevealTimer' "$tray_plugin/FramePanel.qml"
 grep -q 'easing.type: root.open ? Easing.OutCubic : Easing.OutExpo' "$tray_plugin/FramePanel.qml"
 grep -q 'id: clipper' "$ROOT/system/omarchy/plugins/andres.notifications/Service.qml"
@@ -153,9 +163,23 @@ if command -v qmllint >/dev/null 2>&1; then
     for qml in FrameStyle.qml FrameJoin.qml FrameService.qml; do
       lint_qml "$ROOT/system/omarchy/plugins/andres.desktop-frame/$qml"
     done
-    lint_qml "$ROOT/system/omarchy/plugins/andres.menu/FrameJoin.qml" "$ROOT/system/omarchy/plugins/andres.menu/Menu.qml"
-    lint_qml "$ROOT/system/omarchy/plugins/andres.notifications/FrameJoin.qml" "$ROOT/system/omarchy/plugins/andres.notifications/Service.qml"
-    lint_qml "$ROOT/system/omarchy/plugins/andres.tray/FrameJoin.qml" "$ROOT/system/omarchy/plugins/andres.tray/FramePanel.qml" "$ROOT/system/omarchy/plugins/andres.tray/Tray.qml"
+    lint_qml "$ROOT/system/omarchy/plugins/andres.pill/Pond.qml" \
+      "$ROOT/system/omarchy/plugins/andres.pill/PondSurface.qml" \
+      "$ROOT/system/omarchy/plugins/andres.pill/Pill.qml"
+    lint_qml "$ROOT/system/omarchy/plugins/andres.workspaces/Pond.qml" \
+      "$ROOT/system/omarchy/plugins/andres.workspaces/PondSurface.qml" \
+      "$ROOT/system/omarchy/plugins/andres.workspaces/Workspaces.qml"
+    lint_qml "$ROOT/system/omarchy/plugins/andres.menu/PondCard.qml" "$ROOT/system/omarchy/plugins/andres.menu/Menu.qml"
+    lint_qml "$ROOT/system/omarchy/plugins/andres.notifications/FrameJoin.qml" \
+      "$ROOT/system/omarchy/plugins/andres.notifications/PondCard.qml" \
+      "$ROOT/system/omarchy/plugins/andres.notifications/DeedButton.qml" \
+      "$ROOT/system/omarchy/plugins/andres.notifications/components/RecordingNotificationCard.qml" \
+      "$ROOT/system/omarchy/plugins/andres.notifications/Toast.qml" \
+      "$ROOT/system/omarchy/plugins/andres.notifications/Service.qml"
+    lint_qml "$ROOT/system/omarchy/plugins/andres.tray/FrameJoin.qml" \
+      "$ROOT/system/omarchy/plugins/andres.tray/PondCard.qml" \
+      "$ROOT/system/omarchy/plugins/andres.tray/FramePanel.qml" \
+      "$ROOT/system/omarchy/plugins/andres.tray/Tray.qml"
   else
     echo 'Omarchy plugin lint skipped: installed shell imports unavailable'
   fi

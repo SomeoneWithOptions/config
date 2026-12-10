@@ -6,7 +6,8 @@ import QtQuick.Effects
 // fill stays translucent so the Hyprland layer blur shows the wallpaper
 // through it; shadow alpha stays under the blur rule's ignore_alpha cut.
 //
-// Kept identical in andres.menu, andres.tray and the generated framed panels.
+// Kept identical in andres.menu, andres.notifications, andres.tray and the
+// generated framed panels.
 Item {
   id: card
 

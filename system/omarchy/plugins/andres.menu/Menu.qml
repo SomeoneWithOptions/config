@@ -1675,7 +1675,24 @@ Item {
     // card may grow from there. Closing or changing screens unfreezes both.
     property int cardTop: -1
     property int maxRowsHeight: -1
-    readonly property int drawerTop: Math.max(0, (root.shell && root.shell.bar ? root.shell.bar.barSize : Style.bar.sizeHorizontal) - 1)
+    readonly property var bar: root.shell && root.shell.bar ? root.shell.bar : null
+    readonly property string barPosition: bar && bar.position ? String(bar.position) : "top"
+    readonly property int barSize: bar ? bar.barSize : Style.bar.sizeHorizontal
+    // Hangs from the black strip only under an opaque top bar. A clear bar, or
+    // one on another edge, leaves nothing to hang from: the card floats below
+    // the bar with all four corners rounded.
+    readonly property var barConfig: root.shell && root.shell.barConfig ? root.shell.barConfig : null
+    // The plugin bar facade has no `transparent`; read it the way Bar.qml
+    // does: `background` none, or a pre-background config not saying false.
+    readonly property bool barTransparent: bar && bar.transparent !== undefined
+      ? bar.transparent === true
+      : (!barConfig ? false : (barConfig.background ? barConfig.background === "none" : barConfig.transparent !== false))
+    readonly property bool attached: barPosition === "top" && !barTransparent
+    readonly property int drawerTop: attached
+      ? Math.max(0, barSize - 1)
+      // Under a clear top bar, flush with the window tops (andres.desktop-frame
+      // clearBarGap); anywhere else, the ordinary window gap.
+      : (barPosition === "top" ? barSize + (barTransparent ? 0 : Style.gapsOut * 2) : Style.gapsOut * 2)
     readonly property int centeredTop: drawerTop
     readonly property int effectiveCardTop: cardTop >= 0 ? cardTop : centeredTop
     function freezeCardTop() {
@@ -1699,6 +1716,7 @@ Item {
     }
 
     FrameJoin {
+      visible: panel.attached
       x: card.x - width + 2
       y: card.y
       cornerRadius: root.cornerRadius
@@ -1708,6 +1726,7 @@ Item {
 
     FrameJoin {
       id: rightJoin
+      visible: panel.attached
       x: card.x + card.width - 2
       y: card.y
       cornerRadius: root.cornerRadius
@@ -1725,10 +1744,16 @@ Item {
 
       width: root.cardWidth
       height: Math.min(root.cardHeight, panel.height - Style.gapsOut - panel.effectiveCardTop)
+      topLeftRadius: panel.attached ? 0 : root.cornerRadius
+      topRightRadius: panel.attached ? 0 : root.cornerRadius
       bottomLeftRadius: root.cornerRadius
       bottomRightRadius: root.cornerRadius
+      border.width: panel.attached ? 0 : 1
+      border.color: root.border
       anchors.horizontalCenter: parent.horizontalCenter
-      y: panel.effectiveCardTop - Math.round((1 - root.reveal) * height)
+      // Attached, it slides out from under the strip; floating, it drops in a
+      // short way and fades.
+      y: panel.effectiveCardTop - Math.round((1 - root.reveal) * (panel.attached ? height : Style.space(14)))
       opacity: Math.min(1, root.reveal * 1.5)
       color: root.background
       clip: true

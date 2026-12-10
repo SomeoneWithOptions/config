@@ -30,6 +30,13 @@ external Loom overlay helper over this different 4.5 implementation. The DND
 widget stays in the service's own plugin because scoped APIs only expose the
 plugin's own service.
 
+Drawers (menu, notifications, tray and the generated framed panels) hang from the
+desktop frame strip only under an opaque top bar. Under a clear bar, or a bar on
+another edge, they float as bordered rounded cards 10px clear of the bar. Plugin
+bar facades have no `transparent`, so menu, notifications and the frame read
+`shell.barConfig` the way `Bar.qml` does. `Pond.qml` and `PondSurface.qml` are
+kept identical in `andres.pill` and `andres.workspaces`.
+
 Use `qs.Commons as Commons` for `Commons.Color.*`: Qt 6.12's `QtQuick.Color`
 otherwise shadows the theme singleton.
 

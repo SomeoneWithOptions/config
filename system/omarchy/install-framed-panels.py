@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Generate user-owned Quattro panel clones attached to top desktop frame."""
+"""Generate user-owned Quattro panel clones attached to top desktop frame.
+
+Panels hang from the frame strip under an opaque top bar and float as rounded
+cards under a clear bar or a bar on any other edge."""
 
 import json
 import os
@@ -397,9 +400,12 @@ def install():
     keyboard = replace_once(
         keyboard,
         "  property int gap: Style.gapsOut  // distance between bar edge and panel",
-        """  property int gap: -1  // overlap top bar so panel grows directly from frame
+        """  property int gap: attached ? -1 : (bar && bar.transparent === true ? 0 : frameInset)  // -1 overlaps the strip; 0 under a clear bar matches the window gap there (andres.desktop-frame clearBarGap)
   property int frameInset: 10  // matches Hyprland gaps_out
-  readonly property bool attachedRight: barPos === "top"
+  // Hangs from the black strip only on an opaque top bar. A clear bar or one
+  // on another edge has no strip to grow from, so the card floats instead.
+  readonly property bool attached: barPos === "top" && !(bar && bar.transparent === true)
+  readonly property bool attachedRight: attached
      && Math.abs(cardOrigin.x + contentWidth - (screenW - frameInset)) < 2
   readonly property bool reduceMotion: Quickshell.env("DESKTOP_FRAME_REDUCED_MOTION") === "1"
   // Keep reveal imperative: mapping and animating in the same turn lets
@@ -523,7 +529,7 @@ def install():
     : 0""",
         """  readonly property real availableCardHeight: screenH > 0
     ? Math.max(120, screenH - ((barPos === "top" || barPos === "bottom")
-      ? barThickness + gap + (barPos === "top" ? frameInset + Style.cornerRadius : margin)
+      ? barThickness + gap + (attached ? frameInset + Style.cornerRadius : margin)
       : margin * 2))
     : 0""",
         keyboard_path,
@@ -531,7 +537,7 @@ def install():
     keyboard = replace_once(
         keyboard,
         "    x = Math.max(margin, Math.min(x, screenW - contentWidth - margin))",
-        """    var rightMargin = barPos === "top" ? frameInset : margin
+        """    var rightMargin = attached ? frameInset : margin
     x = Math.max(margin, Math.min(x, screenW - contentWidth - rightMargin))""",
         keyboard_path,
     )
@@ -551,7 +557,7 @@ def install():
 
   FrameJoin {
     parent: revealClip
-    visible: root.barPos === "top"
+    visible: root.attached
     x: card.x - width + 2
     y: 0
     opacity: card.opacity
@@ -562,7 +568,7 @@ def install():
   FrameJoin {
     id: topRightFrameJoin
     parent: revealClip
-    visible: root.barPos === "top" && !root.attachedRight
+    visible: root.attached && !root.attachedRight
     x: card.x + card.width - 2
     y: 0
     opacity: card.opacity
@@ -643,14 +649,21 @@ def install():
       yScale: 0.97 + 0.03 * card.shown
     }
 """,
-        """    borderSpec: root.barPos === "top" ? Border.none() : root.borderSpec
+        """    borderSpec: root.attached ? Border.none() : root.borderSpec
     padding: root.padding
     radius: Style.cornerRadius
-    topLeftRadius: root.barPos === "top" ? 0 : Style.cornerRadius
-    topRightRadius: root.barPos === "top" ? 0 : Style.cornerRadius
+    topLeftRadius: root.attached ? 0 : Style.cornerRadius
+    topRightRadius: root.attached ? 0 : Style.cornerRadius
     bottomRightRadius: root.attachedRight ? 0 : Style.cornerRadius
     opacity: 1
 """,
+        keyboard_path,
+    )
+
+    keyboard = replace_once(
+        keyboard,
+        "  readonly property real _barStripSize: bar ? barThickness + gap : 0",
+        "  readonly property real _barStripSize: bar ? barThickness + Math.min(gap, 0) : 0",
         keyboard_path,
     )
 

@@ -13,6 +13,19 @@ per-monitor blocks renumbered workspaces on lid close/undock, so
 `system/hypr/workspaces.lua` disables them and `andres.workspaces` pins block 0. See
 [plugin maintenance](system/omarchy/plugins/README.md) before refreshing upstream hashes.
 
+The bar is clear (`"background": "none"`) with Pond Float pills: slate under light
+text, frosted light under dark text (the clear bar picks its text color from the
+wallpaper), lilac for the focused workspace, and Hyprland blur behind the pills
+only. Every screen corner keeps its rounded nook. Move the bar with
+`omarchy bar position top|bottom|left|right`; workspace pills turn into a column
+on a side bar. `omarchy bar background opaque` brings back the black strip, with
+menu, notification and panel drawers hanging from it. With a clear bar, or one on
+another edge, they float as rounded cards instead. Under a clear bar, windows on
+the bar's side sit as close under the pills as the pills sit to the screen edge:
+`andres.desktop-frame` sets that side's gap to 0 through a Hyprland workspace rule
+(`s[false]`) and follows the bar to any edge. `general:gaps_out` stays 10 because
+the shell takes popup margins from it.
+
 Laptop setup also restores:
 
 - Battery charge thresholds: start 85%, stop 90%, only on supported batteries.

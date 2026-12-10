@@ -1,9 +1,10 @@
 import QtQuick
+import QtQuick.Window
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// Pre-Quattro bar grouping: one rounded pill behind every widget that follows
+// Pond Float pill (see Pond.qml). Pre-Quattro bar grouping: one rounded pill behind every widget that follows
 // this one, up to the next pill (or the end of the section). Placed first in
 // each run of widgets, so it paints under its group.
 BarWidget {
@@ -14,9 +15,9 @@ BarWidget {
   readonly property int pad: Number(setting("padding", 10))       // group to pill edge — breathable
   readonly property int thickness: Number(setting("height", 30))
   readonly property color tint: root.bar ? root.bar.barForeground : Commons.Color.bar.text
-  readonly property color fill: Util.alpha(tint, 0.14)
-  readonly property color stroke: root.bar && root.bar.transparent
-    ? Util.alpha(tint, 0.24) : Commons.Color.popups.border
+  readonly property real hairline: 1 / Screen.devicePixelRatio
+
+  Pond { id: pondColors; foreground: root.tint }
 
   // The bar wraps each widget in a ModuleSlot inside one Row/Column per
   // section; the group is every sibling slot after ours.
@@ -65,22 +66,16 @@ BarWidget {
     NumberAnimation { duration: 260; easing.type: Easing.OutExpo }
   }
 
-  Rectangle {
+  PondSurface {
     visible: root.extent > 0
+    pond: pondColors
+    hairline: root.hairline
     x: root.vertical ? Math.round((root.width - width) / 2) : root.gap + root.pad
     y: root.vertical ? root.gap + root.pad : Math.round((root.height - height) / 2)
     width: root.vertical ? root.thickness : root.extent + root.pad * 2
     height: root.vertical ? root.extent + root.pad * 2 : root.thickness
-    radius: Math.min(width, height) / 2
-    color: root.fill
-    border.width: 1
-    border.color: root.stroke
-    antialiasing: true
-    smooth: true
 
     Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
     Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-    Behavior on color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
-    Behavior on border.color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
   }
 }

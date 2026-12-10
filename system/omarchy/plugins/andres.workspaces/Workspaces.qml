@@ -12,12 +12,10 @@ BarWidget {
   id: root
   moduleName: "omarchy.workspaces"
 
-  readonly property bool transparentBar: !!root.bar && root.bar.transparent === true
-  readonly property color adaptiveForeground: root.bar ? root.bar.barForeground : "#f2f0e8"
-  readonly property color pill: root.transparentBar ? Util.alpha(root.adaptiveForeground, 0.14) : "#242528"
-  readonly property color pillHover: root.transparentBar ? Util.alpha(root.adaptiveForeground, 0.22) : "#303135"
-  readonly property color foreground: root.transparentBar ? root.adaptiveForeground : "#f2f0e8"
-  readonly property color selected: root.transparentBar ? Util.alpha(root.adaptiveForeground, 0.30) : "#dedfe3"
+  // Pond Float pills (see Pond.qml): slate or frosted to suit the bar text,
+  // the focused workspace in the lilac accent.
+  readonly property color foreground: root.bar ? root.bar.barForeground : "#e7ebf1"
+  Pond { id: pondColors; foreground: root.foreground }
 
   // Workspaces are global 1-10 shared by every monitor (hypr/workspaces.lua
   // turns off 4.5's per-monitor blocks), so every bar uses block 0. The block
@@ -37,6 +35,17 @@ BarWidget {
 
   function slotOf(id) {
     return (id - 1) % root.slots + 1
+  }
+
+  // Named workspaces (Super + F/C/S) share one non-positive id, so the name
+  // tells them apart.
+  readonly property var activeWorkspace: root.monitor ? root.monitor.activeWorkspace : null
+
+  function isActive(workspace) {
+    var active = root.activeWorkspace
+    if (!active || !workspace) return false
+    if (workspace.id > 0 || active.id > 0) return workspace.id === active.id
+    return String(workspace.name) === String(active.name)
   }
 
   function activeWorkspaceId() {
@@ -322,173 +331,202 @@ BarWidget {
     return Quickshell.iconPath(entry ? entry.icon || "" : "", "application-x-executable")
   }
 
-  implicitWidth: workspaceRow.implicitWidth
-  implicitHeight: root.barSize
+  implicitWidth: root.vertical ? root.barSize : (workspaceRow.item ? workspaceRow.item.implicitWidth : 0)
+  implicitHeight: root.vertical ? (workspaceRow.item ? workspaceRow.item.implicitHeight : 0) : root.barSize
 
-  Row {
+  // A row on a top or bottom bar, a column on a side bar.
+  Loader {
     id: workspaceRow
-    anchors.verticalCenter: parent.verticalCenter
-    spacing: root.dp(Style.spacing.sm)
+    anchors.centerIn: parent
+    sourceComponent: root.vertical ? workspaceColumn : workspaceLine
+  }
 
-    Repeater {
-      model: ScriptModel { values: root.workspaceValues }
+  Component {
+    id: workspaceLine
+    Row {
+      spacing: root.dp(Style.spacing.sm)
+      Repeater {
+        model: ScriptModel { values: root.workspaceValues }
+        delegate: workspacePill
+      }
+    }
+  }
 
-      WidgetButton {
-        id: workspace
-        required property var modelData
-        readonly property bool isSelected: modelData.id === root.activeWorkspaceId()
-        readonly property real contentWidth: root.dp(workspaceContent.implicitWidth)
+  Component {
+    id: workspaceColumn
+    Column {
+      spacing: root.dp(Style.spacing.sm)
+      Repeater {
+        model: ScriptModel { values: root.workspaceValues }
+        delegate: workspacePill
+      }
+    }
+  }
 
-        bar: root.bar
-        text: modelData.name
-        labelVisible: false
-        fixedWidth: root.centredOuter(workspace.contentWidth, root.pillHeight, root.pillPadding)
-        fixedHeight: root.pillHeight
-        tooltipText: "Workspace " + modelData.name
-        onPressed: function(button) {
-          if (button === Qt.LeftButton) {
-            if (workspace.isSelected) root.cycleLayout()
-            else root.focusWorkspace(modelData.id, modelData.name)
-          }
+  Component {
+    id: workspacePill
+
+    WidgetButton {
+      id: workspace
+      required property var modelData
+      readonly property bool isSelected: root.isActive(modelData)
+      readonly property real contentWidth: root.dp(workspaceContent.implicitWidth)
+      readonly property real contentHeight: root.dp(workspaceContent.implicitHeight)
+
+      bar: root.bar
+      text: modelData.name
+      labelVisible: false
+      fixedWidth: root.vertical ? root.pillHeight : root.centredOuter(workspace.contentWidth, root.pillHeight, root.pillPadding)
+      fixedHeight: root.vertical ? root.centredOuter(workspace.contentHeight, root.pillHeight, root.pillPadding) : root.pillHeight
+      tooltipText: "Workspace " + modelData.name
+      onPressed: function(button) {
+        if (button === Qt.LeftButton) {
+          if (workspace.isSelected) root.cycleLayout()
+          else root.focusWorkspace(modelData.id, modelData.name)
         }
-        onWheelMoved: function(delta) {
-          root.scrollWorkspaces(delta)
-        }
+      }
+      onWheelMoved: function(delta) {
+        root.scrollWorkspaces(delta)
+      }
 
-        Rectangle {
-          anchors.fill: parent
-          radius: height / 2
-          antialiasing: true
-          smooth: true
-          color: workspaceHover.hovered
-            ? (workspace.isSelected ? "#ececef" : root.pillHover)
-            : (workspace.isSelected ? root.selected : root.pill)
-          // One device pixel, not one logical pixel: a 1.2px ring smears
-          // across two rows of pixels and reads as a soft grey halo.
-          border.width: root.hairline
-          border.color: workspace.modelData.urgent
-            ? "#c66b6b"
-            : (root.transparentBar
-              ? Util.alpha(root.adaptiveForeground, workspace.isSelected ? 0.50 : 0.24)
-              : (workspace.isSelected ? "#f3f3f5" : "#35363a"))
+      PondSurface {
+        anchors.fill: parent
+        pond: pondColors
+        // One device pixel, not one logical pixel: a 1.2px ring smears
+        // across two rows of pixels and reads as a soft grey halo.
+        hairline: root.hairline
+        fill: workspace.isSelected
+          ? (workspaceHover.hovered ? pondColors.accentHover : pondColors.accent)
+          : (workspaceHover.hovered ? pondColors.fillHover : pondColors.fill)
+        sheen: workspace.isSelected ? fill : (workspaceHover.hovered ? pondColors.fillHover : pondColors.sheen)
+        edge: workspace.modelData.urgent
+          ? pondColors.urgent
+          : (workspace.isSelected ? pondColors.accentEdge : pondColors.edge)
+      }
+
+      // Label then app icons: across on a top/bottom bar, down on a side bar.
+      Item {
+        id: workspaceContent
+        anchors.centerIn: parent
+        readonly property real gapSize: apps.count > 0 ? root.labelGap : 0
+        // Snapped to whole device pixels so the icons that follow land on them.
+        readonly property real labelExtent: root.vertical ? workspaceLabel.height : root.dp(workspaceLabel.implicitWidth)
+        implicitWidth: root.vertical ? root.iconBox : labelExtent + gapSize + apps.width
+        implicitHeight: root.vertical ? labelExtent + gapSize + apps.height : root.iconBox
+        width: implicitWidth
+        height: implicitHeight
+
+        Text {
+          id: workspaceLabel
+          // Fixed box height so the baseline is solved against whole device
+          // pixels; NativeRendering hints to the pixel grid and only pays
+          // off if the glyph origin is actually on it.
+          // Undefined resets to the implicit width; binding width to its own
+          // implicitWidth loops once the label sits in a plain Item.
+          width: root.vertical ? root.iconBox : undefined
+          height: root.iconBox
+          horizontalAlignment: root.vertical ? Text.AlignHCenter : Text.AlignLeft
+          verticalAlignment: Text.AlignVCenter
+          text: workspace.modelData.id < 0 ? String(workspace.modelData.name) : String(root.slotOf(workspace.modelData.id))
+          color: workspace.isSelected ? pondColors.accentText : root.foreground
+          font.family: "DM Sans"
+          font.pixelSize: Style.font.bodySmall
+          font.weight: Font.DemiBold
+          renderType: Text.NativeRendering
 
           Behavior on color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
-          Behavior on border.color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
         }
 
-        Row {
-          id: workspaceContent
-          anchors.centerIn: parent
-          height: root.iconBox
-          spacing: apps.count > 0 ? root.labelGap : 0
+        ListView {
+          id: apps
+          x: root.vertical ? 0 : workspaceContent.labelExtent + workspaceContent.gapSize
+          y: root.vertical ? workspaceContent.labelExtent + workspaceContent.gapSize : 0
+          readonly property real targetLength: Math.min(root.vertical ? contentHeight : contentWidth, root.appsMaxWidth)
 
-          Text {
-            // Fixed box height so the baseline is solved against whole device
-            // pixels; NativeRendering hints to the pixel grid and only pays
-            // off if the glyph origin is actually on it.
-            width: root.dp(implicitWidth)
-            height: root.iconBox
-            verticalAlignment: Text.AlignVCenter
-            text: workspace.modelData.id < 0 ? String(workspace.modelData.name) : String(root.slotOf(workspace.modelData.id))
-            color: workspace.isSelected && !root.transparentBar ? "#151517" : root.foreground
-            font.family: "DM Sans"
-            font.pixelSize: Style.font.bodySmall
-            font.weight: Font.DemiBold
-            renderType: Text.NativeRendering
+          orientation: root.vertical ? ListView.Vertical : ListView.Horizontal
+          width: root.vertical ? root.iconBox : (count > 0 ? targetLength : 0)
+          height: root.vertical ? (count > 0 ? targetLength : 0) : root.iconBox
+          spacing: root.iconGap
+          clip: true
+          interactive: false
+          model: ScriptModel { values: workspace.modelData.toplevels.values }
 
-            Behavior on color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+          Behavior on width { NumberAnimation { duration: 240; easing.type: Easing.OutExpo } }
+          Behavior on height { NumberAnimation { duration: 240; easing.type: Easing.OutExpo } }
+          add: Transition {
+            NumberAnimation { property: "scale"; from: 0.72; to: 1; duration: 180; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180; easing.type: Easing.OutCubic }
+          }
+          remove: Transition {
+            NumberAnimation { properties: "opacity,scale"; from: 1; to: 0; duration: 140; easing.type: Easing.InCubic }
+          }
+          move: Transition {
+            NumberAnimation { properties: "x,y"; duration: 200; easing.type: Easing.OutCubic }
           }
 
-          ListView {
-            id: apps
-            readonly property real targetWidth: Math.min(contentWidth, root.appsMaxWidth)
+          delegate: WidgetButton {
+            id: app
+            required property var modelData
 
-            anchors.verticalCenter: parent.verticalCenter
-            orientation: ListView.Horizontal
-            width: count > 0 ? targetWidth : 0
-            height: root.iconBox
-            spacing: root.iconGap
-            clip: true
-            interactive: false
-            model: ScriptModel { values: workspace.modelData.toplevels.values }
-
-            Behavior on width { NumberAnimation { duration: 240; easing.type: Easing.OutExpo } }
-            add: Transition {
-              NumberAnimation { property: "scale"; from: 0.72; to: 1; duration: 180; easing.type: Easing.OutCubic }
-              NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180; easing.type: Easing.OutCubic }
-            }
-            remove: Transition {
-              NumberAnimation { properties: "opacity,scale"; from: 1; to: 0; duration: 140; easing.type: Easing.InCubic }
-            }
-            move: Transition {
-              NumberAnimation { properties: "x,y"; duration: 200; easing.type: Easing.OutCubic }
+            bar: root.bar
+            text: modelData.title || "Application"
+            labelVisible: false
+            fixedWidth: root.iconBox
+            fixedHeight: root.iconBox
+            tooltipText: modelData.title
+            onPressed: function(button) {
+              if (button === Qt.LeftButton)
+                Hyprland.dispatch("focuswindow address:" + modelData.address)
             }
 
-            delegate: WidgetButton {
-              id: app
-              required property var modelData
+            Rectangle {
+              anchors.fill: parent
+              radius: root.dp(Style.space(6))
+              antialiasing: true
+              color: appHover.hovered
+                ? Util.alpha(workspace.isSelected ? pondColors.accentText : root.foreground, 0.16)
+                : "transparent"
 
-              bar: root.bar
-              text: modelData.title || "Application"
-              labelVisible: false
-              fixedWidth: root.iconBox
-              fixedHeight: root.iconBox
-              tooltipText: modelData.title
-              onPressed: function(button) {
-                if (button === Qt.LeftButton)
-                  Hyprland.dispatch("focuswindow address:" + modelData.address)
+              Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+
+              Image {
+                id: appIconImage
+                anchors.centerIn: parent
+                width: root.iconSize
+                height: root.iconSize
+                fillMode: Image.PreserveAspectFit
+                source: root.appIcon(app.modelData)
+                sourceSize.width: root.iconDecodeSize(root.iconSize)
+                sourceSize.height: root.iconDecodeSize(root.iconSize)
+                asynchronous: false
+                smooth: true
+                mipmap: true
+                // Drawn through the effect below, never directly.
+                visible: false
+                layer.enabled: true
+                layer.smooth: true
+                layer.textureSize: Qt.size(Math.round(width * root.dpr), Math.round(height * root.dpr))
               }
 
-              Rectangle {
-                anchors.fill: parent
-                radius: root.dp(Style.space(6))
-                antialiasing: true
-                color: appHover.hovered
-                  ? (root.transparentBar
-                    ? Util.alpha(root.adaptiveForeground, 0.18)
-                    : (workspace.isSelected ? "#c9cace" : "#393a3f"))
-                  : "transparent"
+              MultiEffect {
+                anchors.fill: appIconImage
+                source: appIconImage
+                saturation: workspace.isSelected ? 0 : root.inactiveIconSaturation
+                opacity: workspace.isSelected ? 1 : root.inactiveIconOpacity
 
-                Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
-
-                Image {
-                  id: appIconImage
-                  anchors.centerIn: parent
-                  width: root.iconSize
-                  height: root.iconSize
-                  fillMode: Image.PreserveAspectFit
-                  source: root.appIcon(app.modelData)
-                  sourceSize.width: root.iconDecodeSize(root.iconSize)
-                  sourceSize.height: root.iconDecodeSize(root.iconSize)
-                  asynchronous: false
-                  smooth: true
-                  mipmap: true
-                  // Drawn through the effect below, never directly.
-                  visible: false
-                  layer.enabled: true
-                  layer.smooth: true
-                  layer.textureSize: Qt.size(Math.round(width * root.dpr), Math.round(height * root.dpr))
-                }
-
-                MultiEffect {
-                  anchors.fill: appIconImage
-                  source: appIconImage
-                  saturation: workspace.isSelected ? 0 : root.inactiveIconSaturation
-                  opacity: workspace.isSelected ? 1 : root.inactiveIconOpacity
-
-                  Behavior on saturation { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                  Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                }
+                Behavior on saturation { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
               }
-
-              HoverHandler { id: appHover }
             }
+
+            HoverHandler { id: appHover }
           }
         }
-
-        HoverHandler { id: workspaceHover }
-        Behavior on fixedWidth { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
       }
+
+      HoverHandler { id: workspaceHover }
+      Behavior on fixedWidth { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
+      Behavior on fixedHeight { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
     }
   }
 }

@@ -28,3 +28,12 @@ o.window([=[^([Zz]oom|zoom\.real)$]=], {
   float = true,
   group = "deny",
 })
+
+-- Pond bar pills: blur the wallpaper behind them. Only pixels above the alpha
+-- cut blur, so a clear bar stays clear and just the pills turn frosted.
+hl.layer_rule({
+  name = "pond-bar-pill-blur",
+  match = { namespace = "^omarchy-bar$" },
+  blur = true,
+  ignore_alpha = 0.5,
+})

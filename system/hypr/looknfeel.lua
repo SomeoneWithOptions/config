@@ -24,3 +24,23 @@ hl.animation({
 -- Find its class with: hyprctl clients
 -- o.transparent_window("my-app")
 -- o.transparent_window("my-app", "0.9 0.85") -- Custom active/inactive opacity.
+
+-- Frosted Pond bar pills: blur is on only so the bar layer rule in windows.lua
+-- can use it. Windows stay opaque (windows.lua), popups are left alone, and
+-- software rendering keeps blur off as Omarchy's glass toggles do.
+if not o.software_rendering_defaults() then
+  hl.config({
+    decoration = {
+      blur = {
+        enabled = true,
+        size = 5,
+        passes = 2,
+        new_optimizations = true,
+        xray = false,
+        popups = false,
+        brightness = 0.85,
+        vibrancy = 0.2,
+      },
+    },
+  })
+end

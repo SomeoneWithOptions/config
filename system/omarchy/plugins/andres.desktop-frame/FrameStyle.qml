@@ -20,4 +20,9 @@ QtObject {
     // to guarantee no hairline on integer scales.
     readonly property int drawerTop: topBarHeight - 1
     readonly property color frameColor: "#000000"
+    // Window gap on the bar's side under a clear bar. The pills sit centred in
+    // the bar, so 0 leaves the same space under them as above them. Drawers
+    // floating under a clear bar use the same value (Menu, notifications,
+    // FramePanel); keep them in step.
+    readonly property int clearBarGap: 0
 }

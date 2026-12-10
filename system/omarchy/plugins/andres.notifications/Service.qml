@@ -72,8 +72,26 @@ Item {
   readonly property string barPosition: barRef ? String(barRef.position || "top") : "top"
   readonly property bool barVertical: barPosition === "left" || barPosition === "right"
   readonly property int defaultBarSize: barVertical ? Style.bar.sizeVertical : Style.bar.sizeHorizontal
+  // Hangs from the black strip only under an opaque top bar. A clear bar, or
+  // one on another edge, leaves nothing to hang from: the deck floats clear of
+  // the bar and the screen edge as a card with every corner rounded.
+  readonly property var barConfig: shell && shell.barConfig ? shell.barConfig : null
+  // The plugin bar facade has no `transparent`; read it the way Bar.qml does:
+  // `background` none, or a pre-background config not saying false.
+  readonly property bool barTransparent: barRef && barRef.transparent !== undefined
+    ? barRef.transparent === true
+    : (!barConfig ? false : (barConfig.background ? barConfig.background === "none" : barConfig.transparent !== false))
+  readonly property bool attached: barPosition === "top" && !barTransparent
   function marginsFor(screenName) {
-    return { top: Math.max(0, Delivery.barThickness(barRef, screenName, defaultBarSize) - 1), right: frameInset }
+    var thickness = Delivery.barThickness(barRef, screenName, defaultBarSize)
+    if (attached) return { top: Math.max(0, thickness - 1), right: frameInset }
+    // On the bar's side a clear bar leaves no window gap (andres.desktop-frame
+    // clearBarGap), so the deck lines up with the window edge there too.
+    var barGap = barTransparent ? 0 : frameInset
+    return {
+      top: barPosition === "top" ? thickness + barGap : frameInset,
+      right: barPosition === "right" ? thickness + barGap : frameInset
+    }
   }
   readonly property int notificationWidth: Style.space(360)
   readonly property int cornerRadius: Style.cornerRadius
@@ -1599,14 +1617,14 @@ Item {
       }
 
       FrameJoin {
-        visible: surface.showingNotifications && clipper.height > 0
+        visible: service.attached && surface.showingNotifications && clipper.height > 0
         x: clipper.x - width + 2
         y: clipper.y
         cornerRadius: service.cornerRadius
         frameColor: "#000000"
       }
       FrameJoin {
-        visible: surface.showingNotifications && clipper.height > 0
+        visible: service.attached && surface.showingNotifications && clipper.height > 0
         x: surface.width - width
         y: clipper.y + clipper.height - 1
         cornerRadius: service.cornerRadius
@@ -1625,9 +1643,17 @@ Item {
         clip: true
 
         Rectangle {
-          anchors.fill: parent
+          // Attached, it runs flush into the screen edge; floating, it stops
+          // at the deck's own padding and rounds every corner.
+          x: 0
+          y: 0
+          width: service.attached ? parent.width : parent.width - surface.margins.right + clipper.motionInset
+          height: parent.height
           color: "#000000"
+          radius: service.attached ? 0 : service.cornerRadius
           bottomLeftRadius: service.cornerRadius
+          border.width: service.attached ? 0 : 1
+          border.color: "#35363a"
           antialiasing: true
         }
         Item {

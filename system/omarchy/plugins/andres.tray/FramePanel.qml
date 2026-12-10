@@ -70,9 +70,12 @@ PanelWindow {
   property var borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Math.max(1, Style.space(2)))
   property bool centerOnBar: false
   property bool open: false
-  property int gap: -1  // overlap top bar so panel grows directly from frame
+  property int gap: attached ? -1 : (bar && bar.transparent === true ? 0 : frameInset)  // -1 overlaps the strip; 0 under a clear bar matches the window gap there (andres.desktop-frame clearBarGap)
   property int frameInset: 10  // matches Hyprland gaps_out
-  readonly property bool attachedRight: barPos === "top"
+  // Hangs from the black strip only on an opaque top bar. A clear bar or one
+  // on another edge has no strip to grow from, so the card floats instead.
+  readonly property bool attached: barPos === "top" && !(bar && bar.transparent === true)
+  readonly property bool attachedRight: attached
     && Math.abs(cardOrigin.x + contentWidth - (screenW - frameInset)) < 2
   readonly property bool reduceMotion: Quickshell.env("DESKTOP_FRAME_REDUCED_MOTION") === "1"
   // Keep reveal imperative: mapping and animating in the same turn lets
@@ -190,7 +193,7 @@ PanelWindow {
   // Clickable region is the whole screen. Clicks in the bar strip are
   // forwarded to registered bar buttons so switching between panel icons
   // works in one click even when the overlay surface is above the bar.
-  readonly property real _barStripSize: bar ? barThickness + gap : 0
+  readonly property real _barStripSize: bar ? barThickness + Math.min(gap, 0) : 0
   mask: Region {
     width: root.screenW
     height: root.screenH
@@ -225,7 +228,7 @@ PanelWindow {
     : 0
   readonly property real availableCardHeight: screenH > 0
     ? Math.max(120, screenH - ((barPos === "top" || barPos === "bottom")
-      ? barThickness + gap + (barPos === "top" ? frameInset + Style.cornerRadius : margin)
+      ? barThickness + gap + (attached ? frameInset + Style.cornerRadius : margin)
       : margin * 2))
     : 0
   readonly property real verticalContentInset: padding * 2 + Border.top(borderSpec) + Border.bottom(borderSpec)
@@ -291,7 +294,7 @@ PanelWindow {
       x = anchorScreenPos.x + anchorW / 2 - contentWidth / 2
       y = barThickness + gap
     }
-    var rightMargin = barPos === "top" ? frameInset : margin
+    var rightMargin = attached ? frameInset : margin
     x = Math.max(margin, Math.min(x, screenW - contentWidth - rightMargin))
     y = Math.max(margin, Math.min(y, screenH - drawnHeight - margin))
     return Qt.point(Math.round(x), Math.round(y))
@@ -555,7 +558,7 @@ PanelWindow {
 
   FrameJoin {
     parent: revealClip
-    visible: root.barPos === "top"
+    visible: root.attached
     x: card.x - width + 2  // 2px overlap — 1px left visible hairline on fractional scale
     y: 0
     opacity: card.opacity
@@ -566,7 +569,7 @@ PanelWindow {
   FrameJoin {
     id: topRightFrameJoin
     parent: revealClip
-    visible: root.barPos === "top" && !root.attachedRight
+    visible: root.attached && !root.attachedRight
     x: card.x + card.width - 2
     y: 0
     opacity: card.opacity
@@ -609,11 +612,11 @@ PanelWindow {
     // crops it.
     clip: root.morph < 1 || root.drawnHeight < root.contentHeight - 0.5
     color: Commons.Color.popups.background
-    borderSpec: root.barPos === "top" ? Border.none() : root.borderSpec
+    borderSpec: root.attached ? Border.none() : root.borderSpec
     padding: root.padding
     radius: Style.cornerRadius
-    topLeftRadius: root.barPos === "top" ? 0 : Style.cornerRadius
-    topRightRadius: root.barPos === "top" ? 0 : Style.cornerRadius
+    topLeftRadius: root.attached ? 0 : Style.cornerRadius
+    topRightRadius: root.attached ? 0 : Style.cornerRadius
     bottomRightRadius: root.attachedRight ? 0 : Style.cornerRadius
     opacity: 1
     antialiasing: true

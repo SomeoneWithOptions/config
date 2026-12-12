@@ -6,6 +6,7 @@ cards under a clear bar or a bar on any other edge."""
 
 import json
 import os
+import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -70,11 +71,7 @@ def patch_power_panel(text, source):
   // icon, so the open-panel mark takes the painted width instead of the
   // icon-sized fraction of the slot the fallback assumes.
   readonly property real openPanelIndicatorWidth: showPercentage && !button.vertical ? button.paintedContentWidth : 0""",
-        """  // The button paints a glyph + label block wider than an icon, so the
-  // open-panel mark takes the painted width instead of the icon-sized
-  // fraction of the slot the fallback assumes.
-  readonly property real openPanelIndicatorWidth: button.vertical ? 0 : content.implicitWidth
-  readonly property bool batteryAlert: discharging && batteryFraction <= 0.15
+        """  readonly property bool batteryAlert: discharging && batteryFraction <= 0.15
   // Pre-Quattro bar tint: yellow saver, theme foreground balanced, green performance.
   readonly property color profileTint: {
     if (root.activeProfile === "power-saver") return "#e0af68"
@@ -722,6 +719,143 @@ def build_frame_panel(keyboard_path):
     )
 
 
+# Bar.qml treats zero as "use the default mark" but rounds a positive
+# extent to whole pixels. Suppress the mark without changing panel identity,
+# which the bar also uses for keyboard navigation and click-away dismissal.
+NO_MARK = """  readonly property real openPanelIndicatorWidth: 0.1
+  readonly property real openPanelIndicatorHeight: 0.1"""
+
+
+def build_pond_switch(source):
+    """Keep upstream switch geometry, interaction, accessibility and RTL."""
+    text = replace_once(source.read_text(), "import QtQuick", "import QtQuick\nimport qs.Ui", source)
+    text = replace_once(
+        text,
+        """    color: root.checked
+      ? Style.selectedFillFor(root.foreground, root.accent)
+      : Style.normalFillFor(root.foreground, root.accent)""",
+        '    color: root.checked ? "#d9c1fa" : Qt.rgba(0.9, 0.92, 0.97, 0.16)',
+        source,
+    )
+    return replace_once(
+        text,
+        "root.checked ? Style.selectedStateColor(root.foreground, root.accent) : Qt.darker(root.foreground, 1.25)",
+        'root.checked ? "#241c34" : "#e7ebf1"',
+        source,
+    )
+
+
+def polish_audio(text, source):
+    # Tighten the stream list so two sources still fit under three outputs
+    # and two inputs. Preserve the slider hit areas and the scrolling fallback.
+    text = replace_once(text, "streamColumn.implicitHeight + Style.spacing.xl",
+                        "streamColumn.implicitHeight + Style.space(4)", source)
+    for kind in ("sink", "source"):
+        text = replace_once(
+            text,
+            f"implicitHeight: {kind}Inner.implicitHeight + Style.spacing.xl",
+            f"""implicitHeight: {kind}Inner.implicitHeight + Style.space(11)
+    radius: Style.space(10)
+
+    Text {{
+      visible: {kind}Row.isActive
+      anchors.right: parent.right
+      anchors.rightMargin: Style.space(10)
+      anchors.verticalCenter: parent.verticalCenter
+      text: "check"
+      font.family: "Material Symbols Rounded"
+      font.pixelSize: Style.font.iconLarge
+      color: "#fafbff"
+    }}""", source)
+        text = replace_once(
+            text,
+            f"""font.bold: {kind}Row.isActive
+        elide: Text.ElideRight
+        width: parent.width - Style.space(22) - Style.space(8)""",
+            f"""font.weight: {kind}Row.isActive ? Font.DemiBold : Font.Normal
+        elide: Text.ElideRight
+        width: Math.max(0, parent.width - Style.space(30) - ({kind}Row.isActive ? Style.space(28) : 0))""",
+            source,
+        )
+    return text
+
+
+def polish_clock(text, source):
+    text = replace_once(text, "font.pixelSize: 48", "font.pixelSize: 32", source)
+    text = replace_once(text, "font.family: root.contentFontFamily\n                font.pixelSize: 52",
+                        'font.family: "DM Sans"\n                font.pixelSize: 35', source)
+    text = replace_once(text, "spacing: Style.space(22)", "spacing: Style.space(14)", source)
+    text = replace_once(text, "text: root.monthYearLabel.toUpperCase()", "text: root.monthYearLabel", source)
+    text = replace_once(text, "width: Style.space(130)", "width: parent.width - Style.space(80)", source)
+    text = replace_once(
+        text,
+        """                      // Today is outlined, not filled: a lit-up block shouts
+                      // over a grid this quiet.
+                      color: "transparent"
+                      border.width: modelData.today ? Style.spacing.hairline : 0
+                      border.color: Style.normalBorderFor(root.contentForeground, Commons.Color.accent)""",
+        """                      color: "transparent"
+
+                      Rectangle {
+                        visible: modelData.today
+                        anchors.centerIn: parent
+                        width: Style.space(36)
+                        height: Style.space(28)
+                        radius: height / 2
+                        color: "#d9c1fa"
+                      }""", source)
+    text = replace_once(text, "color: modelData.inMonth",
+                        'color: modelData.today ? "#1a1426" : modelData.inMonth', source)
+    text = text.replace("Qt.darker(root.contentForeground, 2.2)", "Util.alpha(root.contentForeground, 0.7)")
+    text = re.sub(r"Qt\.darker\(root\.contentForeground, 1\.\d+\)", '"#e2e3ea"', text)
+    return re.sub(r'font\.family: root.contentFontFamily(?=\s+font\.pixelSize: Style\.font\.(?:caption|body)\s+font\.letterSpacing: 1)',
+                  'font.family: "DM Sans"', text)
+
+
+def polish_panel(text, panel_id, source):
+    # Only the popup uses proportional labels. Leave bar widgets, icon fonts
+    # and numeric readouts alone.
+    if panel_id == "clock":
+        return polish_clock(text, source)
+    text = replace_once(text, "  id: root\n", f"  id: root\n{NO_MARK}\n", source)
+    header, body = text.split("  FramePanel {", 1)
+    body = body.replace("ToggleSwitch {", "PondSwitch {")
+    body = re.sub(r"^( +)PanelSlider \{", r'\1PanelSlider {\n\1  fillColor: "#dfc9ff"', body, flags=re.M)
+    body = re.sub(r"^( +)PanelSectionHeader \{",
+                  r'\1PanelSectionHeader {\n\1  color: "#e7e6ed"\n\1  font.letterSpacing: 1', body, flags=re.M)
+    body = re.sub(r'fontFamily: root\.(?:bar\.)?fontFamily', 'fontFamily: "DM Sans"', body)
+    body = re.sub(r'font\.family: root\.(?:bar\.)?fontFamily(?=\s+font\.pixelSize: Style\.font\.body\b)',
+                  'font.family: "DM Sans"', body)
+    body = re.sub(r"color: Qt\.darker\(root\.bar\.foreground, 1\.[45]\)", 'color: "#e2e3ea"', body)
+    if panel_id in ("audio", "power"):
+        body = replace_once(body, "spacing: Style.space(14)", "spacing: Style.space(11)", source)
+    if panel_id in ("audio", "power", "bluetooth"):
+        body = replace_once(body, ".toUpperCase()", "", source)
+    if panel_id == "network":
+        body = body.replace("root.connectionPhrase.toUpperCase()", "root.connectionPhrase")
+    if panel_id in ("audio", "power", "bluetooth", "monitor", "network"):
+        body = re.sub(r'font\.family: root\.bar\.fontFamily\n( +)font\.pixelSize: Style\.font\.title\n\1font\.bold: true',
+                      r'font.family: "DM Sans"\n\1font.pixelSize: Style.font.heading + 1\n\1font.weight: Font.DemiBold', body)
+        body = re.sub(r'font\.family: root\.bar\.fontFamily\n( +)font\.pixelSize: Style\.font\.caption\n\1font\.bold: true\n\1font\.letterSpacing: 1.2',
+                      r'font.family: "DM Sans"\n\1font.pixelSize: Style.font.body', body)
+    if panel_id == "audio":
+        body = polish_audio(body, source)
+        body = re.sub(r'font\.pixelSize: Style\.font\.body(?=\s+font\.(?:weight|bold): (?:sink|source|stream)Row\.isActive)',
+                      'font.pixelSize: Style.font.title', body)
+    if panel_id == "power":
+        body = replace_once(body, "levelHeight: Style.space(36)", "levelHeight: Style.space(26)", source)
+        body = replace_once(body, """    opacity: 0.6
+    font.family: root.bar.fontFamily
+    font.pixelSize: Style.font.bodySmall""", """    opacity: 0.92
+    font.family: "DM Sans"
+    font.pixelSize: Style.font.subtitle""", source)
+        body = replace_once(body, "                  font.italic: true\n", "", source)
+        body = replace_once(body, "active: root.activeProfile === modelData",
+                            "selected: root.activeProfile === modelData", source)
+        body = body.replace("Math.round(limitLabel.font.pixelSize * 1.2)", "Style.space(17)")
+    return header + "  FramePanel {" + body
+
+
 def install():
     shell_root = Path(os.environ.get("OMARCHY_SHELL_ROOT", "/usr/share/omarchy/shell"))
     config_root = Path(os.environ.get("OMARCHY_CONFIG_ROOT", Path.home() / ".config/omarchy"))
@@ -751,6 +885,26 @@ def install():
                 panel = patch_power_panel(panel, panel_path)
                 model_path = staged / "Model.js"
                 model_path.write_text(patch_power_model(model_path.read_text(), model_path))
+            panel = polish_panel(panel, panel_id, panel_path)
+            if "PondSwitch {" in panel:
+                (staged / "PondSwitch.qml").write_text(build_pond_switch(shell_root / "Ui/ToggleSwitch.qml"))
+            if panel_id == "clock":
+                widget = staged / "BarWidget.qml"
+                clock = replace_once(
+                    widget.read_text(),
+                    '    text: root.vertical ? "" : root.displayText',
+                    """    text: root.vertical ? "" : root.displayText
+    // Align the clock with the battery digits by one physical pixel.
+    readonly property real opticalOffset: root.vertical ? 0 : 1 / Screen.devicePixelRatio
+    transform: Translate {
+      x: button.opticalOffset
+      y: -button.opticalOffset
+    }""",
+                    widget,
+                )
+                start = clock.index("  // The clock fills more slot")
+                end = clock.index("  // Forwarded so", start)
+                widget.write_text(clock[:start] + NO_MARK + "\n\n" + clock[end:])
             panel_path.write_text(panel)
             (staged / "FramePanel.qml").write_text(keyboard)
             shutil.copy2(frame_join, staged / "FrameJoin.qml")

@@ -37,6 +37,15 @@ bar facades have no `transparent`, so menu, notifications and the frame read
 `shell.barConfig` the way `Bar.qml` does. `Pond.qml` and `PondSurface.qml` are
 kept identical in `andres.pill` and `andres.workspaces`.
 
+Workspace pills anchor the label and animate one extent for both the pill
+and the icon reveal. Check the first and second window opening and closing
+on a workspace at fractional scale. Existing icons should stay in place.
+The menu keeps PondCard's glass opacity and uses an inset search field.
+Panel typography, switches and selection styling live in
+`../install-framed-panels.py`. The panel and tray widgets rely on the bar
+rounding a positive subpixel indicator hint to zero. Recheck that behavior
+when updating the packaged bar.
+
 Use `qs.Commons as Commons` for `Commons.Color.*`: Qt 6.12's `QtQuick.Color`
 otherwise shadows the theme singleton.
 

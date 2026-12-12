@@ -14,13 +14,13 @@ Item {
   property bool shadowed: true
 
   Rectangle {
+    // One device pixel below the edge, with no side spread.
     visible: surface.shadowed
+    opacity: 0.36
     anchors.fill: parent
-    anchors.topMargin: 1
-    anchors.bottomMargin: -1.5
-    anchors.leftMargin: -0.5
-    anchors.rightMargin: -0.5
-    radius: surface.radius + 0.5
+    anchors.topMargin: surface.hairline
+    anchors.bottomMargin: -surface.hairline
+    radius: surface.radius
     color: surface.pond.shadow
     antialiasing: true
   }

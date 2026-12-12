@@ -43,7 +43,13 @@ BarWidget {
       if (kids[i] === slot) { inGroup = true; continue }
       if (!inGroup) continue
       // A spacer is blank room between groups, never part of one.
-      if (kids[i].moduleName === root.moduleName || kids[i].moduleName === "omarchy.spacer") break
+      if (kids[i].moduleName === root.moduleName || kids[i].moduleName === "omarchy.spacer") {
+        // The layout can round fractional widget widths up. Measure to the
+        // next slot so that rounding stays inside the pill, outside the gap.
+        var span = vertical ? kids[i].y - slot.y - slot.height : kids[i].x - slot.x - slot.width
+        if (total > 0 && span > 0) total = span
+        break
+      }
       total += vertical ? kids[i].height : kids[i].width
     }
     extent = total

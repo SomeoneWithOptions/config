@@ -45,8 +45,9 @@ BarWidget {
   // can go, and so does any panel open from the tray or the tray section.
   readonly property bool barDragging: !!bar && bar.traySectionDragActive === true
   readonly property bool holdOpen: trayMenuOpen || managePopupOpen || barDragging || (!!bar && bar.traySectionPopoutOpen === true)
-  // The mark under the bar sits under the icon whose menu is open.
-  readonly property Item openPanelIndicatorItem: trayMenuOpen ? activeTrayAnchor : null
+  // Positive subpixel hints round to zero. Zero itself requests the stock underline.
+  readonly property real openPanelIndicatorWidth: 0.1
+  readonly property real openPanelIndicatorHeight: 0.1
   // Match Waybar's group/tray-expander drawer transition-duration.
   readonly property int animationDuration: 380
   property real revealProgress: expanded || holdOpen ? 1 : 0

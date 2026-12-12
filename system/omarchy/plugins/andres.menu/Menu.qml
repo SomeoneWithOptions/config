@@ -151,10 +151,10 @@ Item {
     return Object.prototype.hasOwnProperty.call(root.pondIcons, id) ? root.pondIcons[id] : ""
   }
   // Pond Float text tones.
-  readonly property color pondText: "#e7ebf1"
-  readonly property color pondIconTone: "#c3cad5"
-  readonly property color pondMuted: "#8a94a4"
-  readonly property color pondPlaceholder: "#6f7889"
+  readonly property color pondText: "#fafbff"
+  readonly property color pondIconTone: "#e5e8f2"
+  readonly property color pondMuted: "#d7dbe6"
+  readonly property color pondPlaceholder: "#f2f3fa"
   readonly property color pondHairline: Qt.rgba(0.80, 0.84, 0.90, 0.08)
   readonly property color pondRose: "#e5a2b5"
   // JSONC menu definitions. The shell parses both at startup and merges
@@ -241,13 +241,13 @@ Item {
   readonly property color dialogBackground: Qt.rgba(0.094, 0.110, 0.141, 0.96)
   property color foreground: root.pondText
   property color scrim: Commons.Color.menu.scrim
-  property color selectedBackground: Qt.rgba(0.91, 0.93, 0.98, 0.09)
+  property color selectedBackground: Qt.rgba(0.95, 0.96, 1, 0.13)
   property color selectedText: root.pondText
   readonly property int cornerRadius: Style.space(20)
   readonly property int rowRadius: Style.space(12)
   property int contentMargin: Style.space(14)
   property int headerHeight: Math.max(Style.space(48), searchFontSize + Style.spacing.controlPaddingY * 2)
-  readonly property int searchFontSize: Math.round(Style.font.heading * 1.375)
+  readonly property int searchFontSize: Style.font.heading
   property int contentSpacing: Style.space(10)
   property int baseRowHeight: Math.max(Style.space(44), Style.font.body + Style.spacing.rowPaddingX * 2)
   property int detailRowHeight: Math.max(Style.space(58), Style.font.body + Style.font.caption + Style.spacing.rowPaddingX * 2)
@@ -1848,10 +1848,33 @@ Item {
         anchors.leftMargin: card.contentLeftInset
         spacing: root.contentSpacing
 
-        // Pond search: a flat line over a hairline divider, no boxed field.
+        // Keep the inset and its icon column stable when navigating submenus.
         Item {
           width: parent.width
           height: root.headerHeight
+
+          Rectangle {
+            anchors.fill: parent
+            anchors.topMargin: Style.space(2)
+            anchors.bottomMargin: Style.space(2)
+            radius: root.rowRadius
+            color: Qt.rgba(0.10, 0.09, 0.15, 0.17)
+            border.color: Qt.rgba(0.94, 0.92, 1, 0.15)
+          }
+
+          Text {
+            visible: !backButton.visible && root.mode !== "input"
+            anchors.left: parent.left
+            anchors.leftMargin: Style.space(8)
+            anchors.verticalCenter: parent.verticalCenter
+            width: Style.space(36)
+            horizontalAlignment: Text.AlignHCenter
+            text: "search"
+            color: root.pondIconTone
+            font.family: root.symbolFamily
+            font.weight: Font.Light
+            font.pixelSize: Math.round(Style.font.iconLarge * 1.25)
+          }
 
           PanelActionButton {
             id: backButton
@@ -1860,7 +1883,6 @@ Item {
             anchors.left: parent.left
             anchors.leftMargin: Style.space(4)
             anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: -Style.space(3)
             iconText: Commons.I18n.rightToLeft ? "arrow_forward" : "arrow_back"
             tooltipText: Commons.I18n.t("common.back")
             foreground: root.pondMuted
@@ -1872,12 +1894,11 @@ Item {
 
           FilterInput {
             id: filterInput
-            anchors.left: backButton.visible ? backButton.right : parent.left
-            anchors.leftMargin: backButton.visible ? Style.spacing.sm : Style.space(10)
+            anchors.left: parent.left
+            anchors.leftMargin: root.mode === "input" && !backButton.visible ? Style.space(14) : Style.space(50)
             anchors.right: parent.right
             anchors.rightMargin: Style.space(10)
             anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: -Style.space(3)
             keyHandler: keyCatcher
             // Input-method commits bypass key handling, so the dialog has to refuse them here.
             readOnly: root.deleteConfirmOpen
@@ -1892,21 +1913,13 @@ Item {
             anchors.fill: filterInput
             verticalAlignment: Text.AlignVCenter
             visible: !root.filterText && !filterInput.preeditText
-            text: root.dmenuActive ? (root.dmenuPrompt + "…") : ((root.item(root.activeMenu) ? (root.item(root.activeMenu).title || root.item(root.activeMenu).label) : "Go") + "…")
+            text: root.dmenuActive ? root.dmenuPrompt + "…"
+              : root.activeMenu === "root" ? "Search apps and commands"
+              : (root.item(root.activeMenu)?.title || root.item(root.activeMenu)?.label || "Search") + "…"
             color: root.pondPlaceholder
             font.family: root.fontFamily
             font.pixelSize: root.searchFontSize
             elide: Text.ElideRight
-          }
-
-          Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.leftMargin: Style.space(4)
-            anchors.rightMargin: Style.space(4)
-            height: 1
-            color: root.pondHairline
           }
         }
 
@@ -2057,7 +2070,7 @@ Item {
                   color: row.hasCursor ? root.selectedText : root.foreground
                   font.family: root.fontFamily
                   font.pixelSize: Math.round(Style.font.heading * 0.94)
-                  font.weight: Font.Normal
+                  font.weight: row.hasCursor ? Font.DemiBold : Font.Normal
                   elide: Text.ElideRight
                 }
 
@@ -2084,7 +2097,7 @@ Item {
                 y: contentColumn.y + labelText.y + (labelText.height - height) / 2
                 text: row.kind === "menu" || row.kind === "link" ? (Commons.I18n.rightToLeft ? "chevron_left" : "chevron_right") : ""
                 color: root.pondMuted
-                opacity: row.kind === "menu" || row.kind === "link" ? (row.hasCursor ? 0.9 : 0.6) : 0
+                opacity: row.kind === "menu" || row.kind === "link" ? (row.hasCursor ? 1 : 0.82) : 0
                 font.family: root.symbolFamily
                 font.pixelSize: Style.font.iconLarge
                 font.weight: Font.Light

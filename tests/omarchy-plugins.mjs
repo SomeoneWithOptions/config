@@ -62,7 +62,13 @@ assert.match(service, /function act\(\): string/);
 assert.match(service, /function keyboard\(\): string/);
 assert.match(service, /ShellIpc\s*\{\s*id: ipcHandler/);
 assert.match(service, /videoPath,\s*action,\s*uploadBin/);
-assert.match(source("andres.workspaces", "Workspaces.qml"), /o.workspaces.focus/);
+const workspaces = source("andres.workspaces", "Workspaces.qml");
+assert.match(workspaces, /o.workspaces.focus/);
+// One animation owns both the viewport reveal and pill geometry. A second
+// Behavior restarts on every frame, pulling the label off its anchor.
+assert.match(workspaces, /property int resizeDuration:[^;]+?Style\.duration\(\d+\)/);
+assert.match(workspaces, /Behavior on drawnExtent/);
+assert.doesNotMatch(workspaces, /Behavior on (?:fixedWidth|fixedHeight|width|height)\b/);
 assert.match(source("andres.menu", "Menu.qml"), /shown: root.mounted && root.rowsLoaded/);
 
 console.log("Omarchy 4.5 plugin compatibility tests passed");

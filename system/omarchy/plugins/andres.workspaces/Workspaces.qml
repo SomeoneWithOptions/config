@@ -170,6 +170,7 @@ BarWidget {
   }
 
   readonly property real pillHeight: root.dp(Style.space(30))
+  readonly property real pillGap: root.dp(Style.space(6))
   readonly property real pillPadding: root.dp(Style.space(10))
   readonly property real hairline: root.px
   readonly property real iconBoxInset: root.dp(Style.space(5))
@@ -181,7 +182,10 @@ BarWidget {
   readonly property real iconSize: root.centredInner(root.iconBox, root.iconTargetSize)
   readonly property real labelGap: root.dp(Style.space(5))
   readonly property real iconGap: root.dp(Style.space(3))
-  readonly property real appsMaxWidth: root.dp(Style.space(150))
+  // Cap the strip at a whole slot, so the last icon stays fully visible.
+  readonly property int maxIcons: Math.max(1, Math.round((Style.space(150) + iconGap) / (iconBox + iconGap)))
+  readonly property int resizeDuration: Quickshell.env("DESKTOP_FRAME_REDUCED_MOTION") === "1"
+    ? 0 : Style.duration(190)
 
   // ---------------------------------------------------------- icon quality
   // `image://icon/` resolves against the icon theme at whatever sourceSize is
@@ -253,7 +257,7 @@ BarWidget {
   Component {
     id: workspaceLine
     Row {
-      spacing: root.dp(Style.spacing.sm)
+      spacing: root.pillGap
       Repeater {
         model: ScriptModel { values: root.workspaceValues }
         delegate: workspacePill
@@ -264,7 +268,7 @@ BarWidget {
   Component {
     id: workspaceColumn
     Column {
-      spacing: root.dp(Style.spacing.sm)
+      spacing: root.pillGap
       Repeater {
         model: ScriptModel { values: root.workspaceValues }
         delegate: workspacePill
@@ -279,14 +283,27 @@ BarWidget {
       id: workspace
       required property var modelData
       readonly property bool isSelected: root.isActive(modelData)
-      readonly property real contentWidth: root.dp(workspaceContent.implicitWidth)
-      readonly property real contentHeight: root.dp(workspaceContent.implicitHeight)
+      // One animated value drives the pill, the icon viewport and the next
+      // workspace. ListView contentWidth is estimated while delegates load.
+      readonly property int iconCount: Math.min(root.maxIcons, apps.count)
+      readonly property real iconExtent: iconCount * root.iconBox + Math.max(0, iconCount - 1) * root.iconGap
+      readonly property real labelExtent: root.vertical ? root.iconBox
+        : Math.max(root.pillHeight - 2 * root.pillPadding, root.dp(workspaceLabel.implicitWidth))
+      readonly property real targetExtent: root.centredOuter(labelExtent
+        + (apps.count ? root.labelGap + iconExtent : 0), root.pillHeight, root.pillPadding)
+      property bool ready: false
+      Component.onCompleted: ready = true
+      property real drawnExtent: targetExtent
+      Behavior on drawnExtent {
+        enabled: workspace.ready && root.resizeDuration > 0
+        NumberAnimation { duration: root.resizeDuration; easing.type: Easing.OutCubic }
+      }
 
       bar: root.bar
       text: modelData.name
       labelVisible: false
-      fixedWidth: root.vertical ? root.pillHeight : root.centredOuter(workspace.contentWidth, root.pillHeight, root.pillPadding)
-      fixedHeight: root.vertical ? root.centredOuter(workspace.contentHeight, root.pillHeight, root.pillPadding) : root.pillHeight
+      fixedWidth: root.vertical ? root.pillHeight : root.dp(drawnExtent)
+      fixedHeight: root.vertical ? root.dp(drawnExtent) : root.pillHeight
       tooltipText: "Workspace " + modelData.name
       onPressed: function(button) {
         if (button === Qt.LeftButton) {
@@ -316,25 +333,23 @@ BarWidget {
       // Label then app icons: across on a top/bottom bar, down on a side bar.
       Item {
         id: workspaceContent
-        anchors.centerIn: parent
-        readonly property real gapSize: apps.count > 0 ? root.labelGap : 0
-        // Snapped to whole device pixels so the icons that follow land on them.
-        readonly property real labelExtent: root.vertical ? workspaceLabel.height : root.dp(workspaceLabel.implicitWidth)
-        implicitWidth: root.vertical ? root.iconBox : labelExtent + gapSize + apps.width
-        implicitHeight: root.vertical ? labelExtent + gapSize + apps.height : root.iconBox
-        width: implicitWidth
-        height: implicitHeight
+        // Anchor the label at the leading inset. A centered, independently
+        // resizing strip makes existing icons drift when a new window opens.
+        readonly property real available: Math.max(0, workspace.drawnExtent
+          - 2 * root.pillPadding - workspace.labelExtent - root.labelGap)
+        x: root.vertical ? root.iconBoxInset : root.pillPadding
+        y: root.vertical ? root.pillPadding : root.iconBoxInset
+        width: root.vertical ? root.iconBox : parent.width - x
+        height: root.vertical ? parent.height - y : root.iconBox
 
         Text {
           id: workspaceLabel
           // Fixed box height so the baseline is solved against whole device
           // pixels; NativeRendering hints to the pixel grid and only pays
           // off if the glyph origin is actually on it.
-          // Undefined resets to the implicit width; binding width to its own
-          // implicitWidth loops once the label sits in a plain Item.
-          width: root.vertical ? root.iconBox : undefined
+          width: workspace.labelExtent
           height: root.iconBox
-          horizontalAlignment: root.vertical ? Text.AlignHCenter : Text.AlignLeft
+          horizontalAlignment: Text.AlignHCenter
           verticalAlignment: Text.AlignVCenter
           text: workspace.modelData.id < 0 ? String(workspace.modelData.name) : String(root.slotOf(workspace.modelData.id))
           color: workspace.isSelected ? pondColors.accentText : root.foreground
@@ -348,36 +363,40 @@ BarWidget {
 
         ListView {
           id: apps
-          x: root.vertical ? 0 : workspaceContent.labelExtent + workspaceContent.gapSize
-          y: root.vertical ? workspaceContent.labelExtent + workspaceContent.gapSize : 0
-          readonly property real targetLength: Math.min(root.vertical ? contentHeight : contentWidth, root.appsMaxWidth)
-
+          x: root.vertical ? 0 : workspace.labelExtent + root.labelGap
+          y: root.vertical ? workspace.labelExtent + root.labelGap : 0
           orientation: root.vertical ? ListView.Vertical : ListView.Horizontal
-          width: root.vertical ? root.iconBox : (count > 0 ? targetLength : 0)
-          height: root.vertical ? (count > 0 ? targetLength : 0) : root.iconBox
+          // Lay out the complete icon immediately. A growing viewport would
+          // expose a slice of it before ListView can start an add transition.
+          readonly property real extent: Math.max(workspace.iconExtent, workspaceContent.available)
+          width: root.vertical ? root.iconBox : extent
+          height: root.vertical ? extent : root.iconBox
           spacing: root.iconGap
           clip: true
           interactive: false
           model: ScriptModel { values: workspace.modelData.toplevels.values }
 
-          Behavior on width { NumberAnimation { duration: 240; easing.type: Easing.OutExpo } }
-          Behavior on height { NumberAnimation { duration: 240; easing.type: Easing.OutExpo } }
-          add: Transition {
-            NumberAnimation { property: "scale"; from: 0.72; to: 1; duration: 180; easing.type: Easing.OutCubic }
-            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180; easing.type: Easing.OutCubic }
-          }
           remove: Transition {
-            NumberAnimation { properties: "opacity,scale"; from: 1; to: 0; duration: 140; easing.type: Easing.InCubic }
+            enabled: root.resizeDuration > 0
+            NumberAnimation { property: "opacity"; to: 0; duration: 80 }
+          }
+          displaced: Transition {
+            NumberAnimation { properties: "x,y"; duration: root.resizeDuration; easing.type: Easing.OutCubic }
           }
           move: Transition {
-            NumberAnimation { properties: "x,y"; duration: 200; easing.type: Easing.OutCubic }
+            NumberAnimation { properties: "x,y"; duration: root.resizeDuration; easing.type: Easing.OutCubic }
           }
 
           delegate: WidgetButton {
             id: app
             required property var modelData
+            // Start fading once half the slot fits. Reversing the resize
+            // reverses the fade, even on rapid open/close sequences.
+            readonly property real room: workspaceContent.available - (root.vertical ? y : x)
+            readonly property real reveal: Util.clamp(2 * room / root.iconBox - 1, 0, 1)
 
             bar: root.bar
+            enabled: reveal > 0.5
             text: modelData.title || "Application"
             labelVisible: false
             fixedWidth: root.iconBox
@@ -390,6 +409,7 @@ BarWidget {
 
             Rectangle {
               anchors.fill: parent
+              opacity: app.reveal
               radius: root.dp(Style.space(6))
               antialiasing: true
               color: appHover.hovered
@@ -434,8 +454,6 @@ BarWidget {
       }
 
       HoverHandler { id: workspaceHover }
-      Behavior on fixedWidth { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
-      Behavior on fixedHeight { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
     }
   }
 }

@@ -233,13 +233,15 @@ Item {
   property bool deleteConfirmOpen: false
   property var deleteTarget: null
   onOpenedChanged: if (!opened) { deleteConfirmOpen = false; deleteTarget = null }
-  // Pond look: the card itself is PondCard (frosted slate), so these hold the
+  // Pond look: the card itself is PondCard (glass slate), so these hold the
   // Pond Float palette rather than the [menu] tokens. `background` is the
-  // card's lower tone, used by the scroll scrims and the uninstall dialog.
-  property color background: Qt.rgba(0.094, 0.110, 0.141, 0.96)
+  // card's lower tone at glass alpha, used by the scroll scrims; the uninstall
+  // dialog takes the solid `dialogBackground`.
+  property color background: Qt.rgba(0.098, 0.110, 0.137, 0.56)
+  readonly property color dialogBackground: Qt.rgba(0.094, 0.110, 0.141, 0.96)
   property color foreground: root.pondText
   property color scrim: Commons.Color.menu.scrim
-  property color selectedBackground: Qt.rgba(0.227, 0.259, 0.314, 0.70)
+  property color selectedBackground: Qt.rgba(0.91, 0.93, 0.98, 0.09)
   property color selectedText: root.pondText
   readonly property int cornerRadius: Style.space(20)
   readonly property int rowRadius: Style.space(12)
@@ -1826,7 +1828,7 @@ Item {
           z: 10
           message: Commons.I18n.t("common.uninstallConfirm").arg((root.deleteTarget && root.deleteTarget.label) || "")
           confirmText: Commons.I18n.t("common.uninstall")
-          background: root.background
+          background: root.dialogBackground
           foreground: root.foreground
           scrim: root.scrim
           selectedBackground: root.selectedBackground
@@ -1980,29 +1982,13 @@ Item {
               transform: Translate { y: -(1 - row.entranceProgress) * Style.space(8) }
               readonly property string pondGlyph: root.pondIcon(row.altVariant ? row.altVariant.id : row.itemId)
 
-              // Selected row: a soft raised Pond pill, lit from above, no border ring.
+              // Selected row: a flat pane of brighter glass, no ring or sheen.
               Rectangle {
                 anchors.fill: parent
                 radius: root.rowRadius
                 visible: row.hasCursor
                 antialiasing: true
-                border.width: 1
-                border.color: Qt.rgba(0.80, 0.84, 0.90, 0.07)
-                gradient: Gradient {
-                  GradientStop { position: 0.0; color: Qt.rgba(0.247, 0.282, 0.341, 0.72) }
-                  GradientStop { position: 1.0; color: Qt.rgba(0.173, 0.200, 0.247, 0.64) }
-                }
-
-                Rectangle {
-                  anchors.top: parent.top
-                  anchors.topMargin: 1
-                  anchors.left: parent.left
-                  anchors.right: parent.right
-                  anchors.leftMargin: root.rowRadius * 0.6
-                  anchors.rightMargin: root.rowRadius * 0.6
-                  height: 1
-                  color: Qt.rgba(0.91, 0.93, 0.98, 0.07)
-                }
+                color: root.selectedBackground
               }
 
               Text {

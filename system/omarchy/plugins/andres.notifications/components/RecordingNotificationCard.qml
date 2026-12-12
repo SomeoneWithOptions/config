@@ -3,7 +3,6 @@
 // circular icon disc, circular hover-close button, and pill actions.
 
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import qs.Commons
@@ -53,30 +52,11 @@ Item {
 
   HoverHandler { id: hoverTracker }
 
-  // Same compact drop shadow as Toast.qml so stacked cards stay under the blur
-  // rule's ignore_alpha cut.
-  RectangularShadow {
-    anchors.fill: plate
-    offset: Qt.vector2d(0, Style.space(6))
-    radius: root.radius
-    blur: Style.space(20)
-    spread: -Style.space(4)
-    color: Qt.rgba(0.012, 0.016, 0.024, 0.38)
-  }
-  RectangularShadow {
-    anchors.fill: plate
-    offset: Qt.vector2d(0, 1.5)
-    radius: root.radius
-    blur: 3
-    color: Qt.rgba(0.012, 0.016, 0.024, 0.40)
-  }
-
   PondCard {
     id: plate
     anchors.fill: parent
     radius: root.radius
-    shadowed: false
-    solidity: 0.58   // as Toast.qml's cardSolidity: text reads over any wallpaper
+    solidity: 0.30   // as Toast.qml's cardSolidity: text reads over any wallpaper
   }
 
   Rectangle {

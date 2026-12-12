@@ -85,8 +85,9 @@ Item {
   readonly property color bodyColor: Qt.rgba(0.906, 0.922, 0.945, 0.94)
   // DM Sans is variable: body text sits between Regular and Medium.
   readonly property var bodyAxes: ({ "wght": 450 })
-  // How far the frosted card is filled in (PondCard.solidity): ~90% opaque.
-  readonly property real cardSolidity: 0.58
+  // How far the glass is filled in (PondCard.solidity): ~70% opaque, glassy
+  // but still dense enough for text over a busy wallpaper.
+  readonly property real cardSolidity: 0.30
   readonly property color edgeColor: Qt.rgba(0.80, 0.84, 0.90, 0.09)
   readonly property color lilac: "#c4a7f7"
   // Urgency never touches the edge: it is a rose wash from the top-left
@@ -290,36 +291,12 @@ Item {
   // card is at opacity 0 and costs no drawing; `enabled` refuses the pointer.
   enabled: !place.hidden && !place.leaving
 
-  // A shorter shadow than PondCard's own: cards stack, and the deck's layer
-  // leaves only a little room around them. Alpha stays under the blur rule's
-  // ignore_alpha cut, so only the card itself is frosted.
-  RectangularShadow {
-    visible: !card.recordingData
-    width: body.width
-    height: body.height
-    offset: Qt.vector2d(0, Style.space(6))
-    radius: card.radius
-    blur: Style.space(20)
-    spread: -Style.space(4)
-    color: Qt.rgba(0.012, 0.016, 0.024, 0.38)
-  }
-  RectangularShadow {
-    visible: !card.recordingData
-    width: body.width
-    height: body.height
-    offset: Qt.vector2d(0, 1.5)
-    radius: card.radius
-    blur: 3
-    color: Qt.rgba(0.012, 0.016, 0.024, 0.40)
-  }
-
   PondCard {
     id: plate
     visible: !card.recordingData
     width: body.width
     height: body.height
     radius: card.radius
-    shadowed: false
     solidity: card.cardSolidity
   }
 

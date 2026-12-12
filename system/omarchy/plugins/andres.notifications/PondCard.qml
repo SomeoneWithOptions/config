@@ -1,10 +1,10 @@
 import QtQuick
-import QtQuick.Effects
 
-// Frosted Pond Float card: slate fill lit from above, hairline edge, inner top
-// highlight and a layered slate-tinted shadow (one light source above). The
-// fill stays translucent so the Hyprland layer blur shows the wallpaper
-// through it; shadow alpha stays under the blur rule's ignore_alpha cut.
+// Pond Glass card: a thin, translucent slate pane the Hyprland layer blur
+// frosts, a faint wash lit from above, a light hairline edge and an inner top
+// highlight. No drop shadow or halo: the edge and the blur alone separate the
+// card from what is behind it. Fill alpha stays above the blur rule's
+// ignore_alpha cut (windows.lua), so the whole card is frosted.
 //
 // Kept identical in andres.menu, andres.notifications, andres.tray and the
 // generated framed panels.
@@ -12,41 +12,18 @@ Item {
   id: card
 
   property real radius: 20
-  property bool shadowed: true
-  // 0 keeps the frosted fill; 1 makes it opaque. Raised where text has to
-  // read over any wallpaper (notification cards).
+  // 0 keeps the glass; 1 makes it opaque. Raised where text has to read over
+  // any wallpaper (notification cards).
   property real solidity: 0
 
   function solid(a) { return a + (1 - a) * Math.max(0, Math.min(1, solidity)) }
 
-  // Pond Float tokens (see apps/t3code/themes/pond-float.json).
-  readonly property color sheen: Qt.rgba(0.157, 0.180, 0.227, solid(0.82))
-  readonly property color fill: Qt.rgba(0.106, 0.125, 0.157, solid(0.76))
-  readonly property color base: Qt.rgba(0.094, 0.110, 0.141, solid(0.78))
-  readonly property color edge: Qt.rgba(0.80, 0.84, 0.90, 0.10)
-  readonly property color highlight: Qt.rgba(0.91, 0.93, 0.98, 0.07)
-
-  // Wide, soft ambient shadow.
-  RectangularShadow {
-    visible: card.shadowed
-    anchors.fill: parent
-    offset: Qt.vector2d(6, 18)
-    radius: card.radius
-    blur: 44
-    spread: -6
-    color: Qt.rgba(0.012, 0.016, 0.024, 0.42)
-  }
-
-  // Tight contact shadow.
-  RectangularShadow {
-    visible: card.shadowed
-    anchors.fill: parent
-    offset: Qt.vector2d(1, 2)
-    radius: card.radius
-    blur: 6
-    spread: 0
-    color: Qt.rgba(0.012, 0.016, 0.024, 0.40)
-  }
+  // Pond Float slate (see apps/t3code/themes/pond-float.json), thinned to glass.
+  readonly property color sheen: Qt.rgba(0.188, 0.208, 0.251, solid(0.50))
+  readonly property color fill: Qt.rgba(0.122, 0.137, 0.169, solid(0.52))
+  readonly property color base: Qt.rgba(0.098, 0.110, 0.137, solid(0.56))
+  readonly property color edge: Qt.rgba(0.90, 0.92, 0.96, 0.13)
+  readonly property color highlight: Qt.rgba(0.95, 0.96, 1.0, 0.10)
 
   Rectangle {
     anchors.fill: parent
@@ -56,7 +33,7 @@ Item {
     border.color: card.edge
     gradient: Gradient {
       GradientStop { position: 0.0; color: card.sheen }
-      GradientStop { position: 0.45; color: card.fill }
+      GradientStop { position: 0.4; color: card.fill }
       GradientStop { position: 1.0; color: card.base }
     }
   }

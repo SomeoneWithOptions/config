@@ -33,8 +33,8 @@ if not o.software_rendering_defaults() then
     decoration = {
       blur = {
         enabled = true,
-        size = 5,
-        passes = 2,
+        size = 8,
+        passes = 3,
         new_optimizations = true,
         xray = false,
         popups = false,

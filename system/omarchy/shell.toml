@@ -39,13 +39,13 @@ selected-fill-alpha = 0.10
 selected-border-width = 0
 
 [popups]
-# Pond Float slate, translucent so the layer blur frosts it. Covers panels that
-# draw their own card from this token: superwhisper, Linear, OSD, dropdowns.
+# Pond Glass slate, thin so the layer blur frosts it. Covers panels that draw
+# their own card from this token: superwhisper, Linear, OSD, dropdowns.
 background = "#1b2028"
-background-alpha = 0.82
+background-alpha = 0.58
 text = "#e7ebf1"
-border = "#ccd6e6"
-border-alpha = 0.10
+border = "#e6ebf5"
+border-alpha = 0.13
 border-width = 1
 
 [tooltip]
@@ -57,28 +57,28 @@ border-alpha = 0.12
 
 [notifications]
 background = "#1b2028"
-background-alpha = 0.82
+background-alpha = 0.70
 text = "#e7ebf1"
-border = "#ccd6e6"
-border-alpha = 0.10
+border = "#e6ebf5"
+border-alpha = 0.13
 border-width = 1
 countdown = "#c4a7f7"
 
 [menu]
 # Stock Clipboard and Emojis overlays + andres.menu uninstall dialog scrim.
 background = "#1b2028"
-background-alpha = 0.92
+background-alpha = 0.60
 text = "#e7ebf1"
-border = "#ccd6e6"
-border-alpha = 0.10
+border = "#e6ebf5"
+border-alpha = 0.13
 scrim = "#0e1116"
 scrim-alpha = 0.45
-selected-background = "#3a4250"
-selected-background-alpha = 0.70
+selected-background = "#e7ebf1"
+selected-background-alpha = 0.09
 selected-text = "#e7ebf1"
-selected-border = "#ccd6e6"
-selected-border-alpha = 0.10
-selected-border-width = 1
+selected-border = "#e7ebf1"
+selected-border-alpha = 0.0
+selected-border-width = 0
 
 [polkit]
 background = "#1b2028"

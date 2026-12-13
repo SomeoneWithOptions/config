@@ -50,8 +50,8 @@ Laptop setup also restores:
   manifest), then adds a menu entry that runs `bin/t3code-launch`. The launcher loads
   agent API keys from 1Password once per app session. An installed AppImage is left
   alone because it updates itself. macOS uses the `t3-code@nightly` cask.
-  `4 ConfigFiles.sh` manages the **Pond Float** theme
-  (`apps/t3code/themes/pond-float.json` → `~/.t3/userdata/themes/`) and seeds it as
+  `4 ConfigFiles.sh` manages the **Pond Float v2** theme
+  (`apps/t3code/themes/pond-float-v2.json` → `~/.t3/userdata/themes/`) and seeds it as
   the default theme only if T3 has never run on the machine. If you change the theme
   in the app, `--check` shows it as drift; copy it back into the repo.
 - `claude-api`: separate API-billed Claude configuration, resolving its key

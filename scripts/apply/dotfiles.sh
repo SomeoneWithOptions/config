@@ -37,8 +37,8 @@ for agent_instructions in \
     append_line_once "$NO_COMMIT_RULE" "$agent_instructions"
 done
 
-# T3 Code: the Pond Float theme is managed (edits made in the app show as drift).
-# settings.json is T3's own file afterwards; seed Pond Float as the default theme
+# T3 Code: the Pond Float v2 theme is managed (edits made in the app show as drift).
+# settings.json is T3's own file afterwards; seed Pond Float v2 as the default theme
 # only on a machine where T3 has never run.
 for theme in "$SCRIPT_DIR"/apps/t3code/themes/*.json; do
     copy_required "$theme" "$HOME/.t3/userdata/themes/$(basename "$theme")"

@@ -146,7 +146,7 @@ install_arch_superwhisper() {
 # runs. It updates itself on the nightly channel, so an existing AppImage is never
 # replaced here. Menu entry and t3:// links go through ~/.local/bin/t3code-launch
 # (bin/t3code-launch, copied by `4 ConfigFiles.sh`), which loads agent API keys
-# from 1Password once per app session. The Pond Float theme is also ConfigFiles'.
+# from 1Password once per app session. The Pond Float v2 theme is also ConfigFiles'.
 T3CODE_RELEASES_API='https://api.github.com/repos/pingdotgg/t3code/releases?per_page=30'
 T3CODE_DOWNLOAD_BASE='https://github.com/pingdotgg/t3code/releases/download'
 

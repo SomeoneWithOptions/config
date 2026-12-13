@@ -29,11 +29,9 @@ BarWidget {
     return null
   }
   readonly property Item lane: slot ? slot.parent : null
-  // Any widget resizing changes the lane's own size, which is the cue to
-  // re-measure. ponytail: two siblings swapping equal sizes in one frame would
-  // go unmeasured; nothing in the bar does that.
-  readonly property real laneExtent: !lane ? 0 : (vertical ? lane.height : lane.width)
-  property real extent: 0
+  // Widgets animate their own slots. Follow the layout in the same frame
+  // so a changing width never starts a second animation on the background.
+  readonly property real extent: measure()
 
   function measure() {
     var kids = lane ? lane.children : []
@@ -52,24 +50,11 @@ BarWidget {
       }
       total += vertical ? kids[i].height : kids[i].width
     }
-    extent = total
+    return total
   }
-
-  onLaneExtentChanged: Qt.callLater(measure)
-  Component.onCompleted: Qt.callLater(measure)
 
   implicitWidth: vertical ? barSize : (extent > 0 ? gap + pad * 2 : 0)
   implicitHeight: vertical ? (extent > 0 ? gap + pad * 2 : 0) : barSize
-
-  Behavior on extent {
-    NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
-  }
-  Behavior on implicitWidth {
-    NumberAnimation { duration: 260; easing.type: Easing.OutExpo }
-  }
-  Behavior on implicitHeight {
-    NumberAnimation { duration: 260; easing.type: Easing.OutExpo }
-  }
 
   PondSurface {
     visible: root.extent > 0
@@ -79,8 +64,5 @@ BarWidget {
     y: root.vertical ? root.gap + root.pad : Math.round((root.height - height) / 2)
     width: root.vertical ? root.thickness : root.extent + root.pad * 2
     height: root.vertical ? root.extent + root.pad * 2 : root.thickness
-
-    Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-    Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
   }
 }

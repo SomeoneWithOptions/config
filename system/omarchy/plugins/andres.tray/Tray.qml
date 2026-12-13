@@ -238,7 +238,19 @@ BarWidget {
     persistTrayState(p, h)
   }
 
-  visible: pinnedItems.length > 0 || hasDrawer
+  // Keep the tray in the layout until the final icon's slot has closed.
+  readonly property int resizeDuration: Quickshell.env("DESKTOP_FRAME_REDUCED_MOTION") === "1"
+    ? 0 : Style.duration(190)
+  readonly property real pinnedExtent: pinnedItems.length
+    ? pinnedItems.length * trayItemExtent + (pinnedItems.length - 1) * trayItemGap + trayJoinGap : 0
+  property real drawnExtent: pinnedExtent
+  readonly property int pinnedSize: Math.round(drawnExtent)
+  Behavior on drawnExtent {
+    enabled: root.resizeDuration > 0
+    NumberAnimation { duration: root.resizeDuration; easing.type: Easing.OutCubic }
+  }
+
+  visible: drawnExtent > 0 || hasDrawer
   clip: false
   implicitWidth: root.vertical ? root.barSize : trayContent.implicitWidth
   implicitHeight: root.vertical ? trayContent.implicitHeight : root.barSize
@@ -273,12 +285,12 @@ BarWidget {
       readonly property int chevronWidth: root.hasDrawer ? expandIcon.implicitWidth : 0
       readonly property var sectionShown: root.shownSection(drawerArea.x + trayClip.x, trayClip.width, drawerArea.x + trayClip.x + drawerContent.x + section.x, section.width)
 
-      implicitWidth: pinnedRow.implicitWidth + chevronWidth + root.revealExtent
+      implicitWidth: root.pinnedSize + chevronWidth + root.revealExtent
       implicitHeight: root.barSize
 
       Item {
         id: drawerArea
-        x: root.fixedAtStart ? pinnedRow.implicitWidth : 0
+        x: root.fixedAtStart ? root.pinnedSize : 0
         width: horizontalTrayRoot.chevronWidth + root.revealExtent
         height: root.barSize
         visible: root.hasDrawer
@@ -340,17 +352,9 @@ BarWidget {
         }
       }
 
-      Row {
-        id: pinnedRow
+      PinnedStrip {
         x: root.fixedAtStart ? 0 : drawerArea.width
         anchors.verticalCenter: parent.verticalCenter
-        spacing: root.trayItemGap
-        leftPadding: !root.fixedAtStart && root.pinnedItems.length > 0 && root.allItems.length > 0 ? root.trayJoinGap : 0
-        rightPadding: root.fixedAtStart && root.pinnedItems.length > 0 && root.allItems.length > 0 ? root.trayJoinGap : 0
-        Repeater {
-          model: root.pinnedItems
-          TrayItem {}
-        }
       }
     }
   }
@@ -365,11 +369,11 @@ BarWidget {
       readonly property var sectionShown: root.shownSection(drawerArea.y + trayClip.y, trayClip.height, drawerArea.y + trayClip.y + drawerContent.y + section.y, section.height)
 
       implicitWidth: root.barSize
-      implicitHeight: pinnedCol.implicitHeight + chevronHeight + root.revealExtent
+      implicitHeight: root.pinnedSize + chevronHeight + root.revealExtent
 
       Item {
         id: drawerArea
-        y: root.fixedAtStart ? pinnedCol.implicitHeight : 0
+        y: root.fixedAtStart ? root.pinnedSize : 0
         width: root.barSize
         height: verticalTrayRoot.chevronHeight + root.revealExtent
         visible: root.hasDrawer
@@ -432,17 +436,9 @@ BarWidget {
         }
       }
 
-      Column {
-        id: pinnedCol
+      PinnedStrip {
         y: root.fixedAtStart ? 0 : drawerArea.height
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: root.trayItemGap
-        topPadding: !root.fixedAtStart && root.pinnedItems.length > 0 && root.allItems.length > 0 ? root.trayJoinGap : 0
-        bottomPadding: root.fixedAtStart && root.pinnedItems.length > 0 && root.allItems.length > 0 ? root.trayJoinGap : 0
-        Repeater {
-          model: root.pinnedItems
-          TrayItem {}
-        }
       }
     }
   }
@@ -854,6 +850,35 @@ BarWidget {
         maskSource: trayIconImage
         maskThresholdMin: 0.5
         maskSpreadAtMin: 1.0
+      }
+    }
+  }
+
+  component PinnedStrip: Item {
+    width: root.vertical ? root.trayItemExtent : root.pinnedSize
+    height: root.vertical ? root.pinnedSize : root.trayItemExtent
+
+    Repeater {
+      // Preserve existing delegates when the system tray gains or loses an app.
+      model: ScriptModel { values: root.pinnedItems }
+      TrayItem {
+        required property int index
+        property real offset: index * (root.trayItemExtent + root.trayItemGap)
+          + (root.fixedAtStart ? 0 : root.trayJoinGap)
+        Behavior on offset {
+          NumberAnimation { duration: root.resizeDuration; easing.type: Easing.OutCubic }
+        }
+        x: root.vertical ? 0 : Math.round(offset)
+        y: root.vertical ? Math.round(offset) : 0
+        // An app can also appear between two existing icons. Wait until the
+        // next icon has moved far enough before revealing the new one.
+        property real entry: 0
+        NumberAnimation on entry {
+          to: 1; duration: root.resizeDuration; easing.type: Easing.OutCubic
+        }
+        readonly property real room: (root.drawnExtent - offset) / root.trayItemExtent
+        opacity: Util.clamp(2 * Math.min(entry, room) - 1, 0, 1)
+        enabled: opacity > 0.5
       }
     }
   }

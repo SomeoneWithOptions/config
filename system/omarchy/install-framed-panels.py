@@ -891,7 +891,33 @@ def install():
             if panel_id == "clock":
                 widget = staged / "BarWidget.qml"
                 clock = replace_once(
-                    widget.read_text(),
+                    "import Quickshell\n" + widget.read_text(),
+                    "  implicitWidth: button.implicitWidth",
+                    """  // The slot drives the pill and its neighbours together.
+  readonly property int resizeDuration: Quickshell.env("DESKTOP_FRAME_REDUCED_MOTION") === "1"
+    ? 0 : Style.duration(190)
+  property real drawnExtent: button.implicitWidth
+  Behavior on drawnExtent {
+    enabled: !root.vertical && root.resizeDuration > 0
+    NumberAnimation { duration: root.resizeDuration; easing.type: Easing.OutCubic }
+  }
+  implicitWidth: drawnExtent
+  clip: !vertical""",
+                    widget,
+                )
+                clock = replace_once(
+                    clock,
+                    "    id: button\n    anchors.fill: parent",
+                    """    id: button
+    // Pin the time to the fixed edge as longer date formats slide into view.
+    width: implicitWidth
+    height: parent.height
+    x: root.fixedEdge === "end" ? parent.width - width
+      : root.fixedEdge === "start" ? 0 : (parent.width - width) / 2""",
+                    widget,
+                )
+                clock = replace_once(
+                    clock,
                     '    text: root.vertical ? "" : root.displayText',
                     """    text: root.vertical ? "" : root.displayText
     // Align the clock with the battery digits by one physical pixel.

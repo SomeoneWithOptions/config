@@ -69,6 +69,13 @@ assert.match(workspaces, /o.workspaces.focus/);
 assert.match(workspaces, /property int resizeDuration:[^;]+?Style\.duration\(\d+\)/);
 assert.match(workspaces, /Behavior on drawnExtent/);
 assert.doesNotMatch(workspaces, /Behavior on (?:fixedWidth|fixedHeight|width|height)\b/);
+const pill = source("andres.pill", "Pill.qml");
+const tray = source("andres.tray", "Tray.qml");
+// The background must follow the current layout without another easing pass.
+assert.doesNotMatch(pill, /Behavior on (?:extent|implicitWidth|implicitHeight|width|height)\b/);
+assert.match(pill, /readonly property real extent: measure\(\)/);
+assert.match(tray, /Behavior on drawnExtent/);
+assert.match(tray, /visible: drawnExtent > 0 \|\| hasDrawer/);
 assert.match(source("andres.menu", "Menu.qml"), /shown: root.mounted && root.rowsLoaded/);
 
 console.log("Omarchy 4.5 plugin compatibility tests passed");
